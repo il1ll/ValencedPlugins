@@ -8,7 +8,7 @@
 		"bleelblep"
 	],
 	"icon": "TextIcon",
-	"version": "0.5.5",
+	"version": "0.6.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
