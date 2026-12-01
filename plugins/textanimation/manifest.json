@@ -2,13 +2,13 @@
 	"format": 1,
 	"id": "com.coder.textanimation",
 	"name": "Text Animation",
-	"description": "text animation with more and more peak things...",
+	"description": "Animates letters as you type, delete and send: springs, glow, particles, a liquid cursor and full Arabic support!",
 	"author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
 	"contributors": [
 		"bleelblep"
 	],
 	"icon": "TextIcon",
-	"version": "0.5.0",
+	"version": "0.5.5",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
