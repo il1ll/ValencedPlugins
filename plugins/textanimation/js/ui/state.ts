@@ -1,11 +1,7 @@
-import type { JsonStorage } from '@valenced/json-storage'
-import {
-	DEFAULTS,
-	type NativeState,
-	type TextAnimationStorage,
-	callNative,
-} from '../native'
+import { callNative, DEFAULTS } from '../native'
 import { reportError } from '../shared/report'
+import type { JsonStorage } from '@valenced/json-storage'
+import type { NativeState, TextAnimationStorage } from '../native'
 
 let storage: JsonStorage<TextAnimationStorage> | undefined
 
@@ -25,6 +21,22 @@ export function setCursorSupported(value: boolean) {
 
 export function isCursorSupported() {
 	return cursorSupported
+}
+
+export function applyPreset(
+	values: TextAnimationStorage,
+	current: TextAnimationStorage,
+) {
+	const next: TextAnimationStorage = {
+		...DEFAULTS,
+		...values,
+		enabled: current.enabled ?? true,
+		everywhere: current.everywhere ?? false,
+	}
+	storage?.set(next, true)
+	callNative('resetSettings', [next]).catch(error =>
+		reportError('[TextAnimation] resetSettings failed:', error),
+	)
 }
 
 export function update(patch: Partial<TextAnimationStorage>) {

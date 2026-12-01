@@ -1,13 +1,9 @@
-import {
-	DEFAULTS,
-	type NativeState,
-	type TextAnimationStorage,
-	callNative,
-} from './native'
+import { callNative, DEFAULTS } from './native'
+import { isAndroid, stopUnlessAndroid } from './shared/androidOnly'
+import { reportError, setReporter } from './shared/report'
 import Settings from './ui/Settings'
 import { setCursorSupported, setStorage } from './ui/state'
-import { reportError, setReporter } from './shared/report'
-import { isAndroid, stopUnlessAndroid } from './shared/androidOnly'
+import type { NativeState, TextAnimationStorage } from './native'
 
 export default plugin<{ jsonStorage: TextAnimationStorage }>({
 	jsonStorage: {
@@ -22,10 +18,10 @@ export default plugin<{ jsonStorage: TextAnimationStorage }>({
 		setStorage(jsonStorage)
 		callNative('getSettings')
 			.then((state: NativeState) => {
-				if (!state || typeof state.duration !== 'number') return
+				if (!state) return
 				const { cursorSupported, ...stored } = state
-				setCursorSupported(cursorSupported)
-				jsonStorage.set({ ...stored })
+				setCursorSupported(cursorSupported !== false)
+				jsonStorage.set({ ...DEFAULTS, ...stored })
 			})
 			.catch(error => reportError('[TextAnimation] getSettings failed:', error))
 	},

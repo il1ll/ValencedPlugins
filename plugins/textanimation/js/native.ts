@@ -1,42 +1,200 @@
 import * as native from '@valenced/modules/native'
 
-export interface TextAnimationStorage {
-	typing: boolean
-	duration: number
-	slide: boolean
-	slideDp: number
-	blur: boolean
-	pop: boolean
-	tilt: boolean
-	popAmount: number
-	tiltAmount: number
-	deleteFx: 'off' | 'drop' | 'dust'
-	cursor: boolean
-	cursorTrail: boolean
-	cursorSpeed: number
-	everywhere: boolean
-}
+export type TextAnimationStorage = Record<string, number | boolean>
 
 export interface NativeState extends TextAnimationStorage {
 	cursorSupported: boolean
 }
 
 export const DEFAULTS: TextAnimationStorage = {
-	typing: true,
-	duration: 320,
-	slide: true,
-	slideDp: 10,
-	blur: true,
-	pop: false,
-	tilt: false,
-	popAmount: 100,
-	tiltAmount: 100,
-	deleteFx: 'drop',
-	cursor: true,
-	cursorTrail: true,
-	cursorSpeed: 18,
+	enabled: true,
 	everywhere: false,
+	eco: true,
+	haptic: false,
+	duration: 260,
+	easing: 4,
+	slide: true,
+	slide_dir: 0,
+	slide_dp: 8,
+	scale: true,
+	scale_start: 35,
+	tilt: 0,
+	tilt_dir: 0,
+	squash: 0,
+	shake: 0,
+	pivot: 0,
+	fade_start: 25,
+	stagger: 0,
+	jitter: 0,
+	blur: true,
+	blur_dp: 6,
+	blur_end: 80,
+	blur_mode: 0,
+	glow: false,
+	glow_mode: 0,
+	glow_ms: 1500,
+	aura: true,
+	gradient_text: false,
+	ca_h: 340,
+	ca_s: 85,
+	ca_v: 100,
+	cb_h: 180,
+	cb_s: 85,
+	cb_v: 100,
+	ghosts: true,
+	blur_erase: true,
+	particles: true,
+	style: 0,
+	amount: 6,
+	spark_palette: 0,
+	spark_size: 100,
+	part_speed: 100,
+	part_life: 100,
+	wind: 0,
+	smoke_density: 80,
+	smoke_rise: 100,
+	smoke_spread: 100,
+	smoke_swirl: 100,
+	smoke_hold: 30,
+	smoke_tone: 0,
+	send_particles: true,
+	send_guess: true,
+	send_preset: 1,
+	send_palette: 0,
+	send_amount: 4,
+	send_speed: 100,
+	send_shape: 0,
+	send_swirl: 100,
+	send_dir: 0,
+	send_motion: 0,
+	send_duration: 600,
+	send_arc: 0,
+	send_wave: 100,
+	send_morph: 0,
+	caret: true,
+	caret_shape: 0,
+	caret_color: 0,
+	caret_width: 26,
+	caret_height: 100,
+	caret_speed: 25,
+	caret_glow: 0,
+	caret_stretch: 100,
+	caret_morph: 110,
+	liquid: true,
+	blink: true,
+	blink_ms: 1000,
+	caret_jump: true,
+	caret_dive: true,
+	caret_pulse: true,
+	sel_effect: true,
+	sel_stretch: 60,
+	sel_side: 50,
 }
+
+export const PRESETS: {
+	name: string
+	note: string
+	values: TextAnimationStorage
+}[] = [
+	{
+		name: 'Spring and neon',
+		note: 'Letters spring in with an accent glow.',
+		values: {
+			duration: 260,
+			easing: 4,
+			scale_start: 35,
+			slide_dp: 8,
+			glow: true,
+			glow_mode: 3,
+			glow_ms: 700,
+			spark_palette: 1,
+			amount: 5,
+		},
+	},
+	{
+		name: 'Calm',
+		note: 'Soft and smooth, no glow.',
+		values: {
+			duration: 220,
+			easing: 0,
+			scale_start: 88,
+			slide_dp: 6,
+			glow: false,
+			liquid: false,
+			spark_palette: 4,
+			amount: 4,
+			caret_width: 22,
+		},
+	},
+	{
+		name: 'Bright',
+		note: 'Rainbow glow, gradient letters, lots of sparks.',
+		values: {
+			duration: 300,
+			easing: 3,
+			scale_start: 25,
+			slide_dp: 12,
+			glow: true,
+			glow_mode: 0,
+			glow_ms: 1800,
+			gradient_text: true,
+			spark_palette: 3,
+			amount: 10,
+		},
+	},
+	{
+		name: 'Light',
+		note: 'The fewest effects, easy on slow phones.',
+		values: {
+			duration: 160,
+			easing: 1,
+			scale_start: 90,
+			slide: false,
+			scale: false,
+			glow: false,
+			aura: false,
+			liquid: false,
+			blur: false,
+			blur_erase: false,
+			amount: 3,
+		},
+	},
+	{
+		name: 'Sand',
+		note: 'Deleted letters crumble along their shape.',
+		values: {
+			duration: 240,
+			easing: 4,
+			scale_start: 70,
+			slide_dp: 4,
+			tilt: 14,
+			glow: true,
+			glow_mode: 3,
+			glow_ms: 600,
+			style: 5,
+			spark_palette: 4,
+			amount: 9,
+		},
+	},
+	{
+		name: 'Smoke',
+		note: 'Deleted letters dissolve into the air.',
+		values: {
+			duration: 280,
+			easing: 0,
+			scale_start: 85,
+			slide_dp: 6,
+			glow: false,
+			aura: false,
+			style: 6,
+			smoke_density: 90,
+			smoke_rise: 110,
+			smoke_spread: 120,
+			smoke_swirl: 100,
+			smoke_hold: 30,
+		},
+	},
+]
 
 const METHOD = 'com.coder.textanimation'
 

@@ -1,0 +1,24 @@
+{
+	"format": 1,
+	"id": "com.coder.snowy",
+	"name": "Snowy",
+	"description": "Falling snow, rain and more...",
+	"icon": "SparklesIcon",
+	"author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
+	"version": "1.2.1",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js",
+		"android": {
+			"path": "plugin.jar",
+			"class": "com.coder.snowy.Snowy"
+		}
+	}
+}

@@ -191,7 +191,7 @@ function capture(res: unknown) {
 	lookTimer = setTimeout(notify, 0)
 }
 
-const SLASH_GAP = '#d32d39'
+const SLASH_GAP = '#d22d39'
 
 function Slash() {
 	return (
@@ -209,13 +209,13 @@ function Slash() {
 		>
 			<View
 				style={{
-					width: 25,
-					height: 6,
-					borderRadius: 3,
-					backgroundColor: '#ffffff',
+					width: 24,
+					height: 5,
+					borderRadius: 2.5,
+					backgroundColor: '#f9e9ea',
 					borderColor: SLASH_GAP,
-					borderWidth: 2,
-					transform: [{ rotate: '-45deg' }],
+					borderWidth: 1.5,
+					transform: [{ rotate: '45deg' }],
 				}}
 			/>
 		</View>

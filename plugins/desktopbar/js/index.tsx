@@ -65,6 +65,37 @@ export default plugin<{ jsonStorage: Settings }>({
 	SettingsComponent,
 })
 
+const SLASH_GAP = '#d22d39'
+
+function Slash() {
+	return (
+		<View
+			pointerEvents="none"
+			style={{
+				position: 'absolute',
+				top: 0,
+				left: 0,
+				right: 0,
+				bottom: 0,
+				alignItems: 'center',
+				justifyContent: 'center',
+			}}
+		>
+			<View
+				style={{
+					width: 24,
+					height: 5,
+					borderRadius: 2.5,
+					backgroundColor: '#f9e9ea',
+					borderColor: SLASH_GAP,
+					borderWidth: 1.5,
+					transform: [{ rotate: '45deg' }],
+				}}
+			/>
+		</View>
+	)
+}
+
 function asset(name: string) {
 	return getAssetIdByName(name)!
 }
@@ -126,30 +157,30 @@ function renderYouBarButtons(args: Parameters<FC>, orig: FC) {
 			case 'mute':
 				return (
 					<Container key="desktopbar-mute">
-						<IconButton
-							accessibilityLabel={muted ? 'Unmute' : 'Mute'}
-							variant={muted ? 'destructive' : idle}
-							size={size}
-							icon={asset(muted ? 'MicrophoneSlashIcon' : 'MicrophoneIcon')}
-							onPress={() => audioActions()?.toggleSelfMute({})}
-						/>
+						<View>
+							<IconButton
+								accessibilityLabel={muted ? 'Unmute' : 'Mute'}
+								variant={muted ? 'destructive' : idle}
+								size={size}
+								icon={asset('MicrophoneIcon')}
+								onPress={() => audioActions()?.toggleSelfMute({})}
+							/>
+							{muted && <Slash />}
+						</View>
 					</Container>
 				)
 			case 'deafen':
 				return (
 					<Container key="desktopbar-deafen">
-						<View
-							style={deafened ? { transform: [{ scaleX: -1 }] } : undefined}
-						>
+						<View>
 							<IconButton
 								accessibilityLabel={deafened ? 'Undeafen' : 'Deafen'}
 								variant={deafened ? 'destructive' : idle}
 								size={size}
-								icon={asset(
-									deafened ? 'HeadphonesSlashIcon' : 'HeadphonesIcon',
-								)}
+								icon={asset('HeadphonesIcon')}
 								onPress={() => audioActions()?.toggleSelfDeaf({})}
 							/>
+							{deafened && <Slash />}
 						</View>
 					</Container>
 				)

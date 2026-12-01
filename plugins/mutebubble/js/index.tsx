@@ -27,40 +27,52 @@ interface MediaEngineStore extends ChangeStore {
 
 interface BubbleSettings {
 	enabled: boolean
+	mute: boolean
+	deafen: boolean
 }
 
-const defaults: BubbleSettings = { enabled: true }
+const defaults: BubbleSettings = { enabled: true, mute: true, deafen: false }
 
 let running = false
 let storage: JsonStorage<BubbleSettings> | undefined
 
-const bubbleEnabled = () => storage?.cache?.enabled ?? defaults.enabled
+const setting = <K extends keyof BubbleSettings>(key: K): BubbleSettings[K] =>
+	storage?.cache?.[key] ?? defaults[key]
 let voiceStore: VoiceChannelStore | undefined
+let rtcStore: { getChannelId?(): string | null | undefined } | undefined
 let mediaStore: MediaEngineStore | undefined
 let lastState = ''
 
-function toggleMute() {
-	const [AudioActions] = lookupModule(withProps<any>('toggleSelfMute'))
-	if (!AudioActions) return
+function runAudioAction(name: 'toggleSelfMute' | 'toggleSelfDeaf') {
+	const [AudioActions] = lookupModule(withProps<any>(name))
+	if (typeof AudioActions?.[name] !== 'function') return
 	try {
-		AudioActions.toggleSelfMute()
+		AudioActions[name]()
 	} catch {
-		AudioActions.toggleSelfMute({ context: 'default' })
+		AudioActions[name]({ context: 'default' })
 	}
 }
 
 function sendState() {
 	if (!running) return
-	const inCall = !!voiceStore?.getVoiceChannelId()
-	const muted = !!(mediaStore?.isSelfMute() || mediaStore?.isSelfDeaf())
-	const enabled = bubbleEnabled()
-	const key = `${inCall}:${muted}:${enabled}`
+	const inCall = !!(
+		voiceStore?.getVoiceChannelId() ?? rtcStore?.getChannelId?.()
+	)
+	const deafened = !!mediaStore?.isSelfDeaf()
+	const muted = !!(mediaStore?.isSelfMute() || deafened)
+	const enabled = setting('enabled')
+	const showDeafen = setting('deafen')
+	const showMute = setting('mute') || !showDeafen
+	const key = `${inCall}:${muted}:${deafened}:${enabled}:${showMute}:${showDeafen}`
 	if (key === lastState) return
 	lastState = key
 	callNativeMethod('com.coder.mutebubble.setState', [
 		inCall,
 		muted,
+		deafened,
 		enabled,
+		showMute,
+		showDeafen,
 	]).catch(() => {
 		lastState = ''
 	})
@@ -76,8 +88,10 @@ async function listenForTaps() {
 			continue
 		}
 		if (!running || action === 'stop') return
-		if (action === 'toggleMute') {
-			toggleMute()
+		if (action === 'toggleMute' || action === 'toggleDeafen') {
+			runAudioAction(
+				action === 'toggleMute' ? 'toggleSelfMute' : 'toggleSelfDeaf',
+			)
 			lastState = ''
 			setTimeout(sendState, 300)
 		}
@@ -96,13 +110,63 @@ function EnableBubbleRow({
 	return (
 		<Row
 			label="Enable Bubble"
-			subLabel="Show a floating mute button when you leave Discord during a call"
+			subLabel="Show floating call buttons when you leave Discord during a call"
 			icon={<TableRowAssetIcon name="MicrophoneIcon" />}
 			value={enabled}
 			onValueChange={(value: boolean) => {
 				void store.set({ enabled: value }).then(sendState)
 			}}
 		/>
+	)
+}
+
+function BubbleChoiceRows({
+	store,
+	Row,
+}: {
+	store: JsonStorage<BubbleSettings>
+	Row: ComponentType<any>
+}) {
+	const current = { ...defaults, ...store.use() }
+	const mute = current.mute || !current.deafen
+	const deafen = current.deafen
+	const update = (patch: Partial<BubbleSettings>) => {
+		void store.set(patch).then(sendState)
+	}
+
+	return (
+		<>
+			<Row
+				label="Mute Bubble"
+				subLabel={
+					mute && !deafen
+						? 'Turn on the deafen bubble to hide this one'
+						: 'A floating button to mute and unmute'
+				}
+				icon={<TableRowAssetIcon name="MicrophoneIcon" />}
+				value={mute}
+				disabled={mute && !deafen}
+				onValueChange={(value: boolean) => {
+					if (!value && !deafen) return
+					update({ mute: value })
+				}}
+			/>
+			<Row
+				label="Deafen Bubble"
+				subLabel={
+					deafen && !mute
+						? 'Turn on the mute bubble to hide this one'
+						: 'A floating button to deafen and undeafen'
+				}
+				icon={<TableRowAssetIcon name="HeadphonesIcon" />}
+				value={deafen}
+				disabled={deafen && !mute}
+				onValueChange={(value: boolean) => {
+					if (!value && !mute) return
+					update(value ? { deafen: true } : { deafen: false, mute: true })
+				}}
+			/>
+		</>
 	)
 }
 
@@ -134,8 +198,12 @@ function SettingsPage() {
 		>
 			<Page>
 				{storage && (
-					<TableRowGroup title="Bubble">
+					<TableRowGroup
+						title="Bubble"
+						description="At least one of the mute and deafen bubbles stays on."
+					>
 						<EnableBubbleRow store={storage} Row={Design.TableSwitchRow} />
+						<BubbleChoiceRows store={storage} Row={Design.TableSwitchRow} />
 					</TableRowGroup>
 				)}
 				<TableRowGroup
@@ -180,7 +248,14 @@ function SettingsPage() {
 declare module '@valenced/modules/native' {
 	export interface NativeMethods {
 		'com.coder.mutebubble.setState': [
-			args: [inCall: boolean, muted: boolean, enabled: boolean],
+			args: [
+				inCall: boolean,
+				muted: boolean,
+				deafened: boolean,
+				enabled: boolean,
+				showMute: boolean,
+				showDeafen: boolean,
+			],
 			returnValue: boolean,
 		]
 		'com.coder.mutebubble.nextAction': [args: [], returnValue: string]
@@ -221,12 +296,21 @@ export default plugin<{ jsonStorage: BubbleSettings }>({
 			)
 
 		cleanup(
-			getStore<VoiceChannelStore>('SelectedVoiceChannelStore', store => {
+			getStore<VoiceChannelStore>('SelectedChannelStore', store => {
 				voiceStore = store
 				store.addChangeListener(sendState)
 				cleanup(() => store.removeChangeListener(sendState))
 				sendState()
 			}),
+			getStore<ChangeStore & { getChannelId(): string | null }>(
+				'RTCConnectionStore',
+				store => {
+					rtcStore = store
+					store.addChangeListener(sendState)
+					cleanup(() => store.removeChangeListener(sendState))
+					sendState()
+				},
+			),
 			getStore<MediaEngineStore>('MediaEngineStore', store => {
 				mediaStore = store
 				store.addChangeListener(sendState)
@@ -240,11 +324,15 @@ export default plugin<{ jsonStorage: BubbleSettings }>({
 		cleanup(() => {
 			running = false
 			voiceStore = undefined
+			rtcStore = undefined
 			mediaStore = undefined
 			storage = undefined
 			callNativeMethod('com.coder.mutebubble.setState', [
 				false,
 				false,
+				false,
+				false,
+				true,
 				false,
 			]).catch(() => {})
 		})

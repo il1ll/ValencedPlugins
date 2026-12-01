@@ -2,108 +2,124 @@
 
 package com.coder.textanimation
 
+import android.content.SharedPreferences
 import android.graphics.Canvas
+import android.text.InputType
+import android.text.method.PasswordTransformationMethod
 import android.widget.EditText
 import android.widget.TextView
 import app.valenced.plugins.plugin
 import app.valenced.xposed.api.registerNativeMethod
+import com.coder.textanimation.engine.Main
+import com.coder.textanimation.engine.TtcuzPlugin
 import org.json.JSONObject
 import java.io.File
 
-internal object Settings {
-	@Volatile var typing = true
-	@Volatile var duration = 320
-	@Volatile var slide = true
-	@Volatile var slideDp = 10
-	@Volatile var blur = true
-	@Volatile var pop = false
-	@Volatile var tilt = false
-	@Volatile var popAmount = 100
-	@Volatile var tiltAmount = 100
-	@Volatile var deleteFx = "drop"
-	@Volatile var cursor = true
-	@Volatile var cursorTrail = true
-	@Volatile var cursorSpeed = 18
-	@Volatile var everywhere = false
-	@Volatile var preview = false
-}
-
-private const val SETTINGS_FILE = "settings.json"
+private const val LEGACY_FILE = "settings.json"
 private const val CHAT_INPUT = "com.discord.chat.input.views.DCDChatInput"
-private val DELETE_FX = setOf("off", "drop", "dust")
 private val unhooks = mutableListOf<XC_MethodHook.Unhook>()
 private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
-private fun settingsMap() = mapOf(
-	"cursorSupported" to (android.os.Build.VERSION.SDK_INT >= 29),
-	"typing" to Settings.typing,
-	"duration" to Settings.duration,
-	"slide" to Settings.slide,
-	"slideDp" to Settings.slideDp,
-	"blur" to Settings.blur,
-	"pop" to Settings.pop,
-	"tilt" to Settings.tilt,
-	"popAmount" to Settings.popAmount,
-	"tiltAmount" to Settings.tiltAmount,
-	"deleteFx" to Settings.deleteFx,
-	"cursor" to Settings.cursor,
-	"cursorTrail" to Settings.cursorTrail,
-	"cursorSpeed" to Settings.cursorSpeed,
-	"everywhere" to Settings.everywhere,
-)
+@Volatile private var engine: Main? = null
+@Volatile private var chatInputClass: Class<*>? = null
+@Volatile private var preview = false
 
-private fun applySettings(get: (String) -> Any?) {
-	(get("typing") as? Boolean)?.let { Settings.typing = it }
-	(get("duration") as? Number)?.let { Settings.duration = it.toInt().coerceIn(120, 900) }
-	(get("slide") as? Boolean)?.let { Settings.slide = it }
-	(get("slideDp") as? Number)?.let { Settings.slideDp = it.toInt().coerceIn(2, 30) }
-	(get("blur") as? Boolean)?.let { Settings.blur = it }
-	(get("pop") as? Boolean)?.let { Settings.pop = it }
-	(get("tilt") as? Boolean)?.let { Settings.tilt = it }
-	(get("popAmount") as? Number)?.let { Settings.popAmount = it.toInt().coerceIn(25, 200) }
-	(get("tiltAmount") as? Number)?.let { Settings.tiltAmount = it.toInt().coerceIn(25, 200) }
-	(get("deleteFx") as? String)?.takeIf { it in DELETE_FX }?.let { Settings.deleteFx = it }
-	(get("cursor") as? Boolean)?.let { Settings.cursor = it }
-	(get("cursorTrail") as? Boolean)?.let { Settings.cursorTrail = it }
-	(get("cursorSpeed") as? Number)?.let { Settings.cursorSpeed = it.toInt().coerceIn(6, 40) }
-	(get("everywhere") as? Boolean)?.let { Settings.everywhere = it }
+private fun prefs(): SharedPreferences? = TtcuzPlugin.store()
+
+private fun handles(view: EditText): Boolean {
+	val p = prefs() ?: return false
+	if (!p.getBoolean("enabled", true)) return false
+	if (view.transformationMethod is PasswordTransformationMethod) return false
+	val variation = view.inputType and InputType.TYPE_MASK_VARIATION
+	if (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+		variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+		variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+		variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+	) return false
+	return view.javaClass === chatInputClass || p.getBoolean("everywhere", false) || preview
+}
+
+private fun settingsMap(): Map<String, Any?> {
+	val out = HashMap<String, Any?>()
+	prefs()?.all?.forEach { (key, value) -> if (value is Boolean || value is Number) out[key] = value }
+	out["cursorSupported"] = true
+	return out
+}
+
+private fun applySettings(patch: Map<*, *>, clear: Boolean = false) {
+	val p = prefs() ?: return
+	val edit = p.edit()
+	if (clear) {
+		val keep = p.all.filterKeys { it == "everywhere" || it == "enabled" || it == "migrated" }
+		edit.clear()
+		keep.forEach { (key, value) -> if (value is Boolean) edit.putBoolean(key, value) }
+	}
+	for ((key, value) in patch) {
+		val name = key as? String ?: continue
+		when (value) {
+			is Boolean -> edit.putBoolean(name, value)
+			is Number -> edit.putInt(name, Math.round(value.toDouble()).toInt())
+			null -> edit.remove(name)
+		}
+	}
+	edit.commit()
+}
+
+private fun migrate(file: File) {
+	val p = prefs() ?: return
+	if (!file.exists() || p.getBoolean("migrated", false)) return
+	runCatching {
+		val old = JSONObject(file.readText())
+		val edit = p.edit()
+		if (old.has("duration")) edit.putInt("duration", old.getInt("duration").coerceIn(80, 800))
+		if (old.has("slide")) edit.putBoolean("slide", old.getBoolean("slide"))
+		if (old.has("slideDp")) edit.putInt("slide_dp", old.getInt("slideDp"))
+		if (old.has("blur")) edit.putBoolean("blur", old.getBoolean("blur"))
+		if (old.has("pop")) edit.putBoolean("scale", old.getBoolean("pop"))
+		if (old.optBoolean("tilt", false)) edit.putInt("tilt", 20)
+		if (old.has("cursor")) edit.putBoolean("caret", old.getBoolean("cursor"))
+		if (old.has("cursorTrail")) edit.putBoolean("liquid", old.getBoolean("cursorTrail"))
+		if (old.has("everywhere")) edit.putBoolean("everywhere", old.getBoolean("everywhere"))
+		when (old.optString("deleteFx")) {
+			"off" -> edit.putBoolean("particles", false).putBoolean("ghosts", false)
+			"drop" -> edit.putInt("style", 4)
+			"dust" -> edit.putInt("style", 0)
+		}
+		edit.putBoolean("migrated", true).commit()
+	}
 }
 
 private val drawHook = object : XC_MethodHook() {
 	override fun beforeHookedMethod(param: MethodHookParam) {
 		val view = param.thisObject as? EditText ?: return
+		val main = engine ?: return
 		runCatching {
-			if (TypingFx.handles(view)) TypingFx.beforeDraw(view) else TypingFx.release(view)
-		}.onFailure { XposedBridge.log("[TextAnimation] before draw failed: $it") }
-	}
-
-	override fun afterHookedMethod(param: MethodHookParam) {
-		val view = param.thisObject as? EditText ?: return
-		val canvas = param.args[0] as? Canvas ?: return
-		runCatching { if (TypingFx.handles(view)) TypingFx.afterDraw(view, canvas) }
-			.onFailure { XposedBridge.log("[TextAnimation] after draw failed: $it") }
+			if (handles(view)) {
+				if (!main.attached(view)) {
+					main.attachOne(view)
+					main.watchSendNear(view)
+				}
+			} else if (main.attached(view)) {
+				main.detachInput(view)
+			}
+		}.onFailure { XposedBridge.log("[TextAnimation] attach failed: $it") }
 	}
 }
 
 val textAnimationPlugin = plugin {
 	start {
-		val file = File(storageDir, SETTINGS_FILE)
-		if (file.exists()) {
-			runCatching {
-				val json = JSONObject(file.readText())
-				applySettings { key -> if (json.has(key)) json.get(key) else null }
-			}.onFailure { log.w("could not read settings: ${it.message}") }
-		}
+		migrate(File(storageDir, LEGACY_FILE))
 
-		fun save() = runCatching {
-			val json = JSONObject()
-			for ((key, value) in settingsMap()) if (key != "cursorSupported") json.put(key, value)
-			file.writeText(json.toString())
-		}.onFailure { log.w("could not save settings: ${it.message}") }
-
-		TypingFx.chatInputClass = runCatching { classLoader.loadClass(CHAT_INPUT) }
+		chatInputClass = runCatching { classLoader.loadClass(CHAT_INPUT) }
 			.onFailure { log.w("$CHAT_INPUT not found; only 'every text field' will animate") }
 			.getOrNull()
+
+		mainHandler.post {
+			runCatching {
+				Main.enabled = true
+				engine = Main().also { it.onStart() }
+			}.onFailure { log.e("could not start the animation engine", it) }
+		}
 
 		runCatching {
 			val onDraw = TextView::class.java.getDeclaredMethod("onDraw", Canvas::class.java)
@@ -115,14 +131,17 @@ val textAnimationPlugin = plugin {
 
 		registerNativeMethod("${manifest.id}.getSettings") { _ -> settingsMap() }
 		registerNativeMethod("${manifest.id}.setSettings") { args ->
-			val patch = args.firstOrNull() as? Map<*, *> ?: emptyMap<Any, Any>()
-			applySettings { patch[it] }
-			save()
-			mainHandler.post { runCatching { TypingFx.invalidateAll() } }
+			applySettings(args.firstOrNull() as? Map<*, *> ?: emptyMap<Any, Any>())
+			mainHandler.post { runCatching { engine?.reloadConfig() } }
+			settingsMap()
+		}
+		registerNativeMethod("${manifest.id}.resetSettings") { args ->
+			applySettings(args.firstOrNull() as? Map<*, *> ?: emptyMap<Any, Any>(), clear = true)
+			mainHandler.post { runCatching { engine?.reloadConfig() } }
 			settingsMap()
 		}
 		registerNativeMethod("${manifest.id}.setPreview") { args ->
-			Settings.preview = args.firstOrNull() as? Boolean ?: false
+			preview = args.firstOrNull() as? Boolean ?: false
 			true
 		}
 	}
@@ -130,7 +149,13 @@ val textAnimationPlugin = plugin {
 	stop {
 		unhooks.forEach { it.unhook() }
 		unhooks.clear()
-		Settings.preview = false
-		mainHandler.post { runCatching { TypingFx.releaseAll() } }
+		preview = false
+		mainHandler.post {
+			runCatching {
+				Main.enabled = false
+				engine?.onStop()
+				engine = null
+			}
+		}
 	}
 }

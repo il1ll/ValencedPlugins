@@ -2,10 +2,10 @@
 	"format": 1,
 	"id": "com.coder.mutebubble",
 	"name": "Mute Bubble",
-	"description": "A floating mute button over other apps while you're in a call and Discord is in the background",
+	"description": "Floating mute and deafen buttons over other apps while you're in a call and Discord is in the background",
 	"icon": "MicrophoneSlashIcon",
 	"author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
-	"version": "3.3.3",
+	"version": "3.4.3",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
