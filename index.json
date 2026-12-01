@@ -94,13 +94,26 @@
       "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
       "icon": "SettingsIcon",
       "channels": {
-        "latest": "1.5.0"
+        "latest": "1.5.3"
       },
       "versions": {
         "1.5.0": {
           "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.desktopbar@1.5.0.zip",
           "sha256": "8527204abe2c1eba738507fc00df4036407b21255e9e179d66920f31f30a0c7f",
           "size": 2898,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.5.3": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.desktopbar@1.5.3.zip",
+          "sha256": "9540c8c2835c3b32a0e9adbc59780759d9fbe5738b1f2e1292ccd5b7b03f4cb4",
+          "size": 3049,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -397,11 +410,11 @@
     },
     "com.coder.mutebubble": {
       "name": "Mute Bubble",
-      "description": "A floating mute button over other apps while you're in a call and Discord is in the background",
+      "description": "Floating mute and deafen buttons over other apps while you're in a call and Discord is in the background",
       "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
       "icon": "MicrophoneSlashIcon",
       "channels": {
-        "latest": "3.3.3"
+        "latest": "3.4.3"
       },
       "versions": {
         "3.3.0": {
@@ -434,6 +447,19 @@
           "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.mutebubble@3.3.3.zip",
           "sha256": "67b49d90c9f939e9b6499088524d7c674c0994f4e8a69b2569d40f8073c296d9",
           "size": 15913,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "3.4.3": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.mutebubble@3.4.3.zip",
+          "sha256": "6813dfe19d3b3482fca51a7dc2ce66cb32c0ba29109085ecbfb6c2cabf7ec23b",
+          "size": 21718,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -493,19 +519,56 @@
         }
       }
     },
+    "com.coder.snowy": {
+      "name": "Snowy",
+      "description": "Falling snow, rain and more...",
+      "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
+      "icon": "SparklesIcon",
+      "channels": {
+        "latest": "1.2.1"
+      },
+      "versions": {
+        "1.2.1": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.snowy@1.2.1.zip",
+          "sha256": "2b83056107a67b396ab0d63e49e8d8268fa4b74ec06dbf9e4832bb11a0885110",
+          "size": 27765,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "com.coder.spotifyactivitytoggle": {
       "name": "Spotify Activity Toggle",
       "description": "Adds a You Bar button to show or hide your Spotify activity.",
       "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
       "icon": "SpotifyNeutralIcon",
       "channels": {
-        "latest": "1.5.0"
+        "latest": "1.5.1"
       },
       "versions": {
         "1.5.0": {
           "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.spotifyactivitytoggle@1.5.0.zip",
           "sha256": "010e798bf6954d73b521d9d5a8d2b61ae3b3e6d1919bf471fc9c6a951829457f",
           "size": 2060,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.5.1": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.spotifyactivitytoggle@1.5.1.zip",
+          "sha256": "5c5f13bad335665bd2d129636fead708d78a6df2f0af659930575e18fe8a6709",
+          "size": 2064,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -645,20 +708,33 @@
     },
     "com.coder.textanimation": {
       "name": "Text Animation",
-      "description": "Animates letters as you type and delete, with a smooth gliding cursor and arabic support!",
+      "description": "Animates letters as you type, delete and send: springs, glow, particles, a liquid cursor and full Arabic support!",
       "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
       "contributors": [
         "bleelblep"
       ],
       "icon": "TextIcon",
       "channels": {
-        "latest": "0.3.1"
+        "latest": "0.5.5"
       },
       "versions": {
         "0.3.1": {
           "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.textanimation@0.3.1.zip",
           "sha256": "f8205c601e04f36a20f8f8dd3d34ab848c96bf3c444333c4d73b6d04b5aace69",
           "size": 34395,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "0.5.5": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.textanimation@0.5.5.zip",
+          "sha256": "0d5f5a4f558fa8e971f3d8fb415dac0db125f99ef8b03bc414aed3a92b24854a",
+          "size": 22961,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
