@@ -715,7 +715,7 @@
       ],
       "icon": "TextIcon",
       "channels": {
-        "latest": "0.6.0"
+        "latest": "1.1.1"
       },
       "versions": {
         "0.3.1": {
@@ -748,6 +748,19 @@
           "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.textanimation@0.6.0.zip",
           "sha256": "0a062df07a505a8a1849eaba049246aaa6bee4028a2428e5a8d43cc450f414d4",
           "size": 22961,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.1.1": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.textanimation@1.1.1.zip",
+          "sha256": "e5fcc5f4761f5a9e28a424d1fda766972a48fc67d02b3619ba5d33f40e34993d",
+          "size": 77753,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
