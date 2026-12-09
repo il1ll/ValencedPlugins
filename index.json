@@ -3,6 +3,30 @@
   "name": "ValencedPlugins",
   "description": "plugins for valenced made by coder.gg :)",
   "plugins": {
+    "com.coder.callrecorder": {
+      "name": "Call Recorder",
+      "description": "Record voice calls as audio with a floating button.",
+      "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
+      "icon": "MicrophoneIcon",
+      "channels": {
+        "latest": "1.1.5"
+      },
+      "versions": {
+        "1.1.5": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.callrecorder@1.1.5.zip",
+          "sha256": "bbaba890da20ca55915f79e2c4bf295f253e262add91fa2415f1a5bf9c29d5c2",
+          "size": 56784,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "com.coder.changedate": {
       "name": "Message Time Changer",
       "description": "long press a message > change date (client side)",
@@ -334,6 +358,30 @@
           "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.layoutconverter@2.5.1.zip",
           "sha256": "62f97fb4603044b7d6e3179fc1c15743bd0841dd355e65f16713cf4efb3a350c",
           "size": 3557,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
+    "com.coder.messagecleaner": {
+      "name": "Message Cleaner",
+      "description": "Delete your own messages in any chat... (risky) use it ur own risk",
+      "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
+      "icon": "TrashIcon",
+      "channels": {
+        "latest": "1.2.1"
+      },
+      "versions": {
+        "1.2.1": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.messagecleaner@1.2.1.zip",
+          "sha256": "9452f5beb54662d66e8d99057fdccc0bd50ef7c2874209491678618125d7b25e",
+          "size": 6143,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
