@@ -1,6 +1,6 @@
 import { callNativeMethod } from '@valenced/modules/native'
 
-export type EntryKind = 'image' | 'text' | 'unsupported'
+export type EntryKind = 'image' | 'text' | 'pdf' | 'unsupported'
 
 export interface ZipEntry {
 	path: string
@@ -39,6 +39,12 @@ export const fetchTextAttachment = (url: string) =>
 export const saveAttachment = (url: string, name: string) =>
 	callNativeMethod('com.coder.filepreview.saveUrl', [url, name])
 
+export const openPdf = (url: string, name: string) =>
+	callNativeMethod('com.coder.filepreview.pdf', [url, name])
+
+export const openZipPdf = (key: string, path: string) =>
+	callNativeMethod('com.coder.filepreview.zipPdf', [key, path])
+
 export function errorMessage(error: unknown, fallback: string) {
 	const message =
 		error instanceof Error
@@ -73,6 +79,14 @@ declare module '@valenced/modules/native' {
 		'com.coder.filepreview.save': [
 			args: [key: string, path: string],
 			returnValue: string,
+		]
+		'com.coder.filepreview.pdf': [
+			args: [url: string, name: string],
+			returnValue: boolean,
+		]
+		'com.coder.filepreview.zipPdf': [
+			args: [key: string, path: string],
+			returnValue: boolean,
 		]
 	}
 }

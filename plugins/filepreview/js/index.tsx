@@ -1,28 +1,26 @@
 import { ToastActionCreators } from '@valenced/discord/actions'
 import { getStore } from '@valenced/discord/flux'
-import {
-	getModuleWithImportedPath,
-	lookupModuleWithImportedPath,
-} from '@valenced/discord/utils/modules/finders'
+import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
+import { getModules } from '@valenced/modules/finders'
+import { withProps } from '@valenced/modules/finders/filters'
 import { instead } from '@valenced/patcher'
 import { errorMessage } from './native'
-import { closePreview, openTextPreview, openZipPreview } from './viewer'
+import {
+	closePreview,
+	openPdfPreview,
+	openTextPreview,
+	openZipPreview,
+} from './viewer'
 
 const ROW_GENERATOR_PATH = 'modules/messages/native/renderer/RowGenerator.tsx'
 const HANDLERS_PATH = 'modules/messages/native/MessagesHandlers.tsx'
-const THEME_COLORS_PATH =
-	'modules/messages/native/renderer/row_data/embeds/getEmbedThemeColors.tsx'
-const CODED_LINKS_PATH =
-	'modules/messages/native/renderer/row_data/embeds/coded_links/CodedLinksConstants.tsx'
-const TAP_HANDLERS = ['handleTapInviteEmbed', 'handleTapInviteEmbedAccept']
+const TAP_HANDLERS = [
+	'handleTapInviteEmbed',
+	'handleTapInviteEmbedAccept',
+	'handleTapAttachmentTextPreview',
+]
 const ATTACHMENT_URL =
 	/^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/attachments\/(?=\d)/
-const FALLBACK_COLORS = {
-	acceptLabelGreenBackgroundColor: -14385083,
-	headerColor: -6973533,
-	borderColor: 268435455,
-	backgroundColor: -14276817,
-}
 const MAX_TRACKED = 500
 
 interface Attachment {
@@ -129,7 +127,7 @@ const TEXT_EXTENSIONS = new Set([
 	'zsh',
 ])
 
-type PreviewKind = 'zip' | 'text'
+type PreviewKind = 'zip' | 'text' | 'pdf'
 
 function extensionOf(name: string) {
 	const dot = name.lastIndexOf('.')
@@ -141,6 +139,7 @@ function kindOf(attachment: Attachment | undefined): PreviewKind | undefined {
 	if (typeof name !== 'string') return
 	const extension = extensionOf(name)
 	if (extension === 'zip') return 'zip'
+	if (extension === 'pdf') return 'pdf'
 	if (TEXT_EXTENSIONS.has(extension)) return 'text'
 }
 
@@ -149,104 +148,149 @@ const isPreviewable = (attachment: Attachment | undefined) =>
 
 const offsets = new Map<string, number>()
 
-function remember(messageId: string, offset: number) {
-	offsets.delete(messageId)
-	offsets.set(messageId, offset)
-	if (offsets.size <= MAX_TRACKED) return
-	const oldest = offsets.keys().next().value
-	if (oldest !== undefined) offsets.delete(oldest)
-}
-
-function formatBytes(bytes: number | undefined) {
-	if (typeof bytes !== 'number' || !Number.isFinite(bytes)) return '? bytes'
-	if (bytes < 1024) return `${bytes} B`
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`
-	return `${(bytes / 1024 / 1024).toFixed(2)} MB`
-}
-
-let themeStore: any
 let messageStore: any
 let selectedChannelStore: any
 
-function themeColors(): { colors: any; baseColors: any } {
-	const [module] = lookupModuleWithImportedPath<any>(THEME_COLORS_PATH)
-	try {
-		const result = module?.default?.(themeStore?.theme)
-		if (result?.colors && result?.baseColors) return result
-	} catch {}
-	return { colors: FALLBACK_COLORS, baseColors: FALLBACK_COLORS }
-}
-
-function activityInviteType() {
-	const [module] = lookupModuleWithImportedPath<any>(CODED_LINKS_PATH)
-	return module?.CodedLinkExtendedType?.EMBEDDED_ACTIVITY_INVITE ?? 3
-}
-
-function cardLabel(attachment: Attachment) {
-	if (kindOf(attachment) === 'zip') return 'ZIP'
-	return extensionOf(attachment.filename ?? '').toUpperCase() || 'FILE'
-}
-
-function previewCard(attachment: Attachment) {
-	const { colors, baseColors } = themeColors()
-	return {
-		...baseColors,
-		acceptLabelBackgroundColor: colors.acceptLabelGreenBackgroundColor,
-		headerColor: baseColors.headerColor ?? colors.headerColor,
-		borderColor: baseColors.borderColor ?? colors.borderColor,
-		backgroundColor: baseColors.backgroundColor ?? colors.backgroundColor,
-		thumbnailCornerRadius: 15,
-		channelIcon: null,
-		headerText: '',
-		titleText: `${cardLabel(attachment)} — ${formatBytes(attachment.size)}`,
-		structurableSubtitleText: null,
-		type: null,
-		extendedType: activityInviteType(),
-		participantAvatarUris: [],
-		acceptLabelText: 'Preview',
-		splashUrl: null,
-		noParticipantsText: `\n${attachment.filename}`,
-		ctaEnabled: true,
-	}
-}
-
-function sizeOf(row: Attachment, stored: Attachment | undefined) {
-	if (typeof row.size === 'number') return row.size
-	if (typeof stored?.size === 'number') return stored.size
-	return undefined
-}
-
-function storedAttachments(
-	row: MessageLike & { channelId?: string; channel_id?: string },
-) {
-	const channelId =
-		row.channelId ?? row.channel_id ?? selectedChannelStore?.getChannelId?.()
-	try {
-		const message: MessageLike | undefined = messageStore?.getMessage?.(
-			channelId,
-			row.id,
-		)
-		return message
-			? (contentOf(message).attachments ?? []).filter(isPreviewable)
-			: []
-	} catch {
-		return []
-	}
-}
+const labeled = new Set<string>()
 
 function patchRows(message: MessageLike | undefined) {
 	if (!message?.id || !Array.isArray(message.attachments)) return
-	const zips = message.attachments.filter(isPreviewable)
-	if (!zips.length) return
-	const codedLinks = Array.isArray(message.codedLinks) ? message.codedLinks : []
-	remember(String(message.id), codedLinks.length)
-	const stored = storedAttachments(message)
-	message.codedLinks = [
-		...codedLinks,
-		...zips.map((zip, index) =>
-			previewCard({ ...zip, size: sizeOf(zip, stored[index]) }),
-		),
-	]
+	for (const attachment of message.attachments as any[]) {
+		const kind = kindOf(attachment)
+		if (!kind || !attachment?.id) continue
+		if (kind === 'text' && attachment.textPreviewLabel) continue
+		attachment.attachmentType = 'plaintext'
+		attachment.textPreviewLabel = 'View'
+		attachment.textPreviewHint =
+			kind === 'pdf' ? 'Open PDF' : kind === 'zip' ? 'Browse ZIP' : 'View file'
+		labeled.add(String(attachment.id))
+		if (labeled.size > MAX_TRACKED) {
+			const oldest = labeled.values().next().value
+			if (oldest !== undefined) labeled.delete(oldest)
+		}
+	}
+}
+
+function openAttachment(attachment: Attachment) {
+	const url = attachment.url ?? attachment.proxy_url
+	if (
+		!attachment.filename ||
+		typeof url !== 'string' ||
+		!ATTACHMENT_URL.test(url)
+	)
+		return false
+	try {
+		const kind = kindOf(attachment)
+		if (kind === 'zip') openZipPreview(url, attachment.filename)
+		else if (kind === 'pdf') openPdfPreview(url, attachment.filename)
+		else openTextPreview(url, attachment.filename, attachment.size)
+	} catch (error) {
+		ToastActionCreators.open('FILE_PREVIEW_TOAST', {
+			text: errorMessage(error, 'Could not open the preview.'),
+			variant: 'critical',
+		})
+	}
+	return true
+}
+
+function findAttachment(value: unknown, depth = 0): Attachment | undefined {
+	if (!value || typeof value !== 'object' || depth > 3) return
+	const candidate = value as Attachment & { fileName?: string }
+	const name = candidate.filename ?? candidate.fileName
+	const url = candidate.url ?? candidate.proxy_url
+	if (typeof name === 'string' && typeof url === 'string')
+		return { ...candidate, filename: name, url }
+	for (const key of Object.keys(value as object)) {
+		let child: unknown
+		try {
+			child = (value as any)[key]
+		} catch {
+			continue
+		}
+		const found = findAttachment(child, depth + 1)
+		if (found) return found
+	}
+}
+
+function attachmentFromUrl(args: unknown[]): Attachment | undefined {
+	const url = args.find(
+		(value): value is string =>
+			typeof value === 'string' && ATTACHMENT_URL.test(value),
+	)
+	if (!url) return
+	let filename = url.split('?')[0].split('/').pop() ?? ''
+	try {
+		filename = decodeURIComponent(filename)
+	} catch {}
+	return filename ? { filename, url } : undefined
+}
+
+function ownsPreview(attachment: Attachment) {
+	const kind = kindOf(attachment)
+	if (kind === 'zip' || kind === 'pdf') return true
+	return (
+		kind === 'text' &&
+		attachment.id != null &&
+		labeled.has(String(attachment.id))
+	)
+}
+
+function patchPlaintextOpener(cleanup: (fn: () => void) => void) {
+	cleanup(
+		getModules(withProps<any>('openPlaintextFilePreview'), module => {
+			if (typeof module?.openPlaintextFilePreview !== 'function') return
+			cleanup(
+				instead(
+					module,
+					'openPlaintextFilePreview',
+					function (this: unknown, args, original) {
+						try {
+							const attachment = findAttachment(args) ?? attachmentFromUrl(args)
+							if (
+								attachment &&
+								ownsPreview(attachment) &&
+								openAttachment(attachment)
+							)
+								return
+						} catch {}
+						return Reflect.apply(original, this, args)
+					},
+				),
+			)
+		}),
+	)
+}
+
+function attachmentFromEvent(handlers: any, event: unknown): boolean {
+	const raw = event as
+		| { nativeEvent?: Record<string, any> }
+		| Record<string, any>
+		| undefined
+	const native: Record<string, any> | undefined =
+		(raw as any)?.nativeEvent ?? (raw as any)
+	if (!native || typeof native !== 'object') return false
+	const id = native.attachmentId ?? native.attachment_id ?? native.id
+	const url = native.url ?? native.attachmentUrl
+	const known =
+		(id != null && labeled.has(String(id))) ||
+		(typeof url === 'string' && [...labeled].some(entry => url.includes(entry)))
+	if (!known) return false
+	const outer = messageFromEvent(
+		handlers,
+		native.messageId ?? native.message_id,
+	)
+	const attachments = outer ? (contentOf(outer).attachments ?? []) : []
+	const attachment =
+		attachments.find(item => id != null && String(item.id) === String(id)) ??
+		attachments.find(
+			item =>
+				typeof url === 'string' && (item.url === url || item.proxy_url === url),
+		) ??
+		(Number.isInteger(Number(native.index))
+			? attachments[Number(native.index)]
+			: undefined)
+	if (!attachment || !kindOf(attachment)) return false
+	return openAttachment(attachment)
 }
 
 function resolveMessage(messageId: string): MessageLike | undefined {
@@ -289,6 +333,9 @@ function contentOf(message: MessageLike): MessageLike {
 }
 
 function previewFromEvent(handlers: any, event: unknown): boolean {
+	try {
+		if (attachmentFromEvent(handlers, event)) return true
+	} catch {}
 	const native = (event as { nativeEvent?: Record<string, any> } | undefined)
 		?.nativeEvent
 	const index = Number(native?.index)
@@ -310,7 +357,9 @@ function previewFromEvent(handlers: any, event: unknown): boolean {
 	)
 		return false
 	try {
-		if (kindOf(attachment) === 'zip') openZipPreview(url, attachment.filename)
+		const kind = kindOf(attachment)
+		if (kind === 'zip') openZipPreview(url, attachment.filename)
+		else if (kind === 'pdf') openPdfPreview(url, attachment.filename)
 		else openTextPreview(url, attachment.filename, attachment.size)
 	} catch (error) {
 		ToastActionCreators.open('FILE_PREVIEW_TOAST', {
@@ -388,6 +437,16 @@ function patchEventEmitter(cleanup: (fn: () => void) => void) {
 			const [, type, nativeEvent] = args as [unknown, unknown, any]
 			if (
 				typeof type === 'string' &&
+				/textpreview/i.test(type) &&
+				nativeEvent
+			) {
+				try {
+					console.log('[FilePreview] tap', type, JSON.stringify(nativeEvent))
+					if (attachmentFromEvent(undefined, { nativeEvent })) return
+				} catch {}
+			}
+			if (
+				typeof type === 'string' &&
 				/invite/i.test(type) &&
 				nativeEvent &&
 				typeof nativeEvent.messageId !== 'undefined' &&
@@ -423,9 +482,59 @@ function patchPrototypeMethods(
 	}
 }
 
+const wrappedTaps = new WeakMap<object, Map<string, Function>>()
+
+function wrappedTap(instance: any, key: string, original: Function) {
+	let map = wrappedTaps.get(instance)
+	if (!map) {
+		map = new Map()
+		wrappedTaps.set(instance, map)
+	}
+	const known = map.get(key)
+	if (known && (known as any).__original === original) return known
+	const wrapper = function (this: unknown, ...args: any[]) {
+		try {
+			if (previewFromEvent(instance, args[0])) return
+		} catch {}
+		return Reflect.apply(original, this, args)
+	}
+	;(wrapper as any).__original = original
+	;(wrapper as any).__preview = true
+	map.set(key, wrapper)
+	return wrapper
+}
+
+function patchTapAccessors(prototype: any, cleanup: (fn: () => void) => void) {
+	for (const key of TAP_HANDLERS) {
+		const descriptor = Object.getOwnPropertyDescriptor(prototype, key)
+		const getter = descriptor?.get
+		if (!descriptor || !getter) continue
+		Object.defineProperty(prototype, key, {
+			...descriptor,
+			get(this: any) {
+				const value = getter.call(this)
+				if (this === prototype || typeof value !== 'function') return value
+				if ((value as any).__preview) return value
+				const wrapper = wrappedTap(this, key, value)
+				try {
+					const own = Object.getOwnPropertyDescriptor(this, key)
+					if (own && 'value' in own && own.configurable !== false)
+						Object.defineProperty(this, key, {
+							...own,
+							value: wrapper,
+						})
+				} catch {}
+				return wrapper
+			},
+		})
+		cleanup(() => Object.defineProperty(prototype, key, descriptor))
+	}
+}
+
 function patchHandlersClass(module: any, cleanup: (fn: () => void) => void) {
 	const prototype = module?.MessagesHandlers?.prototype
 	if (!prototype) return
+	patchTapAccessors(prototype, cleanup)
 	patchPrototypeMethods(prototype, cleanup)
 	const descriptor = Object.getOwnPropertyDescriptor(prototype, 'params')
 	const getter = descriptor?.get
@@ -444,11 +553,6 @@ function patchHandlersClass(module: any, cleanup: (fn: () => void) => void) {
 
 export default plugin({
 	start({ cleanup }) {
-		cleanup(
-			getStore<any>('ThemeStore', store => {
-				themeStore = store
-			}),
-		)
 		cleanup(
 			getStore<any>('MessageStore', store => {
 				messageStore = store
@@ -490,6 +594,7 @@ export default plugin({
 		)
 
 		patchEventEmitter(cleanup)
+		patchPlaintextOpener(cleanup)
 
 		cleanup(() => offsets.clear())
 		cleanup(closePreview)

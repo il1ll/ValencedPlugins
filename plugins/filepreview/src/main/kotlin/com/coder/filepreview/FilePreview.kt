@@ -2,8 +2,15 @@
 
 package com.coder.filepreview
 
+import android.app.Activity
+import android.app.Application
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -23,6 +30,7 @@ import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
 private const val MAX_ZIP_BYTES = 50L * 1024 * 1024
+private const val MAX_PDF_BYTES = 150L * 1024 * 1024
 private const val MAX_ENTRIES = 1000
 private const val MAX_PREVIEW_BYTES = 10L * 1024 * 1024
 private const val MAX_TEXT_CHARS = 200_000
@@ -57,6 +65,7 @@ private fun extension(path: String): String {
 }
 
 private fun kindOf(extension: String, size: Long): String = when {
+    extension == "pdf" && size <= MAX_PDF_BYTES -> "pdf"
     size > MAX_PREVIEW_BYTES -> "unsupported"
     extension in imageExtensions -> "image"
     extension in textExtensions -> "text"
@@ -188,6 +197,11 @@ private class Archives(private val root: File) {
     }
 
     private fun writeDownload(context: Context, name: String, input: InputStream): String {
+        writeDownloadUri(context, name, input)
+        return "${Environment.DIRECTORY_DOWNLOADS}/$SAVE_FOLDER/$name"
+    }
+
+    fun writeDownloadUri(context: Context, name: String, input: InputStream): Uri {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw PreviewError("Saving needs Android 10 or newer.")
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension(name)) ?: "application/octet-stream"
         val values = ContentValues().apply {
@@ -207,7 +221,59 @@ private class Archives(private val root: File) {
             resolver.delete(uri, null, null)
             throw error
         }
-        return "${Environment.DIRECTORY_DOWNLOADS}/$SAVE_FOLDER/$name"
+        return uri
+    }
+
+    fun savePdf(context: Context, file: File, name: String): String =
+        file.inputStream().use { writeDownload(context, pdfName(name), it) }
+
+    fun exportPdf(context: Context, file: File, name: String): Uri =
+        file.inputStream().use { writeDownloadUri(context, pdfName(name), it) }
+
+    private fun pdfName(name: String): String {
+        val clean = fileName(name.replace('\\', '/')).ifBlank { "document.pdf" }
+        return if (clean.lowercase().endsWith(".pdf")) clean else "$clean.pdf"
+    }
+
+    fun downloadPdf(url: String): File {
+        val key = sha256(attachmentPath(url))
+        synchronized(lockFor(key)) {
+            val folder = File(root, "pdf").apply { mkdirs() }
+            val file = File(folder, "$key.pdf")
+            if (file.isFile) return file
+            val temp = File(folder, "$key.part")
+            val connection = connect(url)
+            try {
+                val status = connection.responseCode
+                if (status !in 200..299) throw PreviewError("Could not fetch PDF ($status).")
+                if (connection.contentLengthLong > MAX_PDF_BYTES) throw PreviewError("PDF is too large to preview.")
+                connection.inputStream.use { input ->
+                    temp.outputStream().use { output -> copyLimited(input, output, MAX_PDF_BYTES, "PDF is too large to preview.") }
+                }
+                if (!temp.renameTo(file)) throw PreviewError("Could not store PDF.")
+            } finally {
+                connection.disconnect()
+                temp.delete()
+            }
+            return file
+        }
+    }
+
+    fun zipPdf(key: String, path: String): File = withZip(key) { zip ->
+        val entry = find(zip, path)
+        val folder = File(root, "pdf").apply { mkdirs() }
+        val target = File(folder, "${sha256("$key/$path")}.pdf")
+        if (!target.isFile) {
+            val temp = File(folder, "${target.name}.part")
+            zip.getInputStream(entry).use { input ->
+                temp.outputStream().use { output -> copyLimited(input, output, MAX_PDF_BYTES, "PDF is too large to preview.") }
+            }
+            if (!temp.renameTo(target)) {
+                temp.delete()
+                throw PreviewError("Could not open PDF.")
+            }
+        }
+        target
     }
 
     private inline fun <T> withZip(key: String, block: (ZipFile) -> T): T {
@@ -284,8 +350,106 @@ private class Archives(private val root: File) {
 
 private var archives: Archives? = null
 private var appContext: Context? = null
+private var currentActivity: java.lang.ref.WeakReference<Activity>? = null
+private var registeredApp: Application? = null
 
-private fun requireArchives(): Archives = archives ?: throw PreviewError("File Preview is not ready yet.")
+private val activityTracker = object : Application.ActivityLifecycleCallbacks {
+    override fun onActivityResumed(activity: Activity) {
+        currentActivity = java.lang.ref.WeakReference(activity)
+    }
+    override fun onActivityDestroyed(activity: Activity) {
+        if (currentActivity?.get() === activity) currentActivity = null
+    }
+    override fun onActivityPaused(activity: Activity) {}
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+    override fun onActivityStarted(activity: Activity) {}
+    override fun onActivityStopped(activity: Activity) {}
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+}
+
+private val mainHandler = Handler(Looper.getMainLooper())
+
+private fun showPdf(title: String, fetch: () -> File) {
+    val store = requireArchives()
+    val activity = currentActivity?.get()?.takeIf { !it.isFinishing } ?: resumedActivity()?.also {
+        currentActivity = java.lang.ref.WeakReference(it)
+    } ?: throw PreviewError("Discord is not ready yet.")
+    val context = appContext ?: throw PreviewError("File Preview is not ready yet.")
+    mainHandler.post {
+        if (activity.isFinishing) return@post
+        PdfViewer.show(
+            activity,
+            title,
+            load = { done ->
+                Thread {
+                    val result = runCatching(fetch)
+                    mainHandler.post {
+                        result.onSuccess { done(it, null) }.onFailure { error ->
+                            done(null, (error as? PreviewError)?.message ?: "Could not download the PDF.")
+                        }
+                    }
+                }.start()
+            },
+            actions = object : PdfActions {
+                override fun save(file: File, name: String, report: (String) -> Unit) {
+                    Thread {
+                        val message = runCatching { "Saved to ${store.savePdf(context, file, name)}" }
+                            .getOrElse { (it as? PreviewError)?.message ?: "Could not save the PDF." }
+                        mainHandler.post { report(message) }
+                    }.start()
+                }
+
+                override fun openWith(activity: Activity, file: File, name: String, report: (String) -> Unit) {
+                    Thread {
+                        val uri = runCatching { store.exportPdf(context, file, name) }
+                        mainHandler.post {
+                            uri.onSuccess {
+                                val view = Intent(Intent.ACTION_VIEW)
+                                    .setDataAndType(it, "application/pdf")
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                runCatching { activity.startActivity(Intent.createChooser(view, "Open PDF with")) }
+                                    .onFailure { report("No app can open PDFs.") }
+                            }.onFailure { report((it as? PreviewError)?.message ?: "Could not open the PDF.") }
+                        }
+                    }.start()
+                }
+            },
+        )
+    }
+}
+
+private fun currentApplication(): Application? =
+    runCatching {
+        Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as? Application
+    }.getOrNull()
+
+private fun ensure(context: Context? = null) {
+    val app = (context?.applicationContext as? Application) ?: currentApplication() ?: return
+    if (appContext == null) appContext = app
+    if (archives == null) archives = Archives(File(app.cacheDir, CACHE_FOLDER)).also { it.clear() }
+    if (registeredApp == null) {
+        registeredApp = app
+        app.registerActivityLifecycleCallbacks(activityTracker)
+    }
+}
+
+private fun resumedActivity(): Activity? = runCatching {
+    val thread = Class.forName("android.app.ActivityThread")
+    val current = thread.getMethod("currentActivityThread").invoke(null)
+    val field = thread.getDeclaredField("mActivities").apply { isAccessible = true }
+    val records = (field.get(current) as Map<*, *>).values
+    records.firstNotNullOfOrNull { record ->
+        if (record == null) return@firstNotNullOfOrNull null
+        val type = record.javaClass
+        val paused = runCatching { type.getDeclaredField("paused").apply { isAccessible = true }.getBoolean(record) }.getOrDefault(true)
+        if (paused) null else type.getDeclaredField("activity").apply { isAccessible = true }.get(record) as? Activity
+    }
+}.getOrNull()
+
+private fun requireArchives(): Archives {
+    ensure()
+    return archives ?: throw PreviewError("File Preview is not ready yet.")
+}
 
 private fun string(args: List<Any?>, index: Int): String =
     args.getOrNull(index) as? String ?: throw PreviewError("Invalid request.")
@@ -293,9 +457,26 @@ private fun string(args: List<Any?>, index: Int): String =
 @Suppress("UNUSED")
 val filePreview = plugin {
     start {
-        withAppContext { context ->
-            appContext = context.applicationContext
-            archives = Archives(File(context.cacheDir, CACHE_FOLDER)).also { it.clear() }
+        ensure()
+        withAppContext { context -> ensure(context) }
+        withAppActivity { activity ->
+            currentActivity = java.lang.ref.WeakReference(activity)
+        }
+
+        registerNativeAsyncMethod("com.coder.filepreview.pdf") { args ->
+            val url = string(args, 0)
+            val name = string(args, 1)
+            val store = requireArchives()
+            showPdf(name) { store.downloadPdf(url) }
+            true
+        }
+
+        registerNativeAsyncMethod("com.coder.filepreview.zipPdf") { args ->
+            val key = string(args, 0)
+            val path = string(args, 1)
+            val store = requireArchives()
+            showPdf(fileName(path)) { store.zipPdf(key, path) }
+            true
         }
 
         registerNativeAsyncMethod("com.coder.filepreview.open") { args ->
@@ -316,19 +497,26 @@ val filePreview = plugin {
         }
 
         registerNativeAsyncMethod("com.coder.filepreview.saveUrl") { args ->
+            val store = requireArchives()
             val context = appContext ?: throw PreviewError("File Preview is not ready yet.")
-            requireArchives().saveUrl(context, string(args, 0), string(args, 1))
+            store.saveUrl(context, string(args, 0), string(args, 1))
         }
 
         registerNativeAsyncMethod("com.coder.filepreview.save") { args ->
+            val store = requireArchives()
             val context = appContext ?: throw PreviewError("File Preview is not ready yet.")
-            requireArchives().save(context, string(args, 0), string(args, 1))
+            store.save(context, string(args, 0), string(args, 1))
         }
     }
 
     stop {
+        mainHandler.post { PdfViewer.dismiss() }
+        registeredApp?.unregisterActivityLifecycleCallbacks(activityTracker)
+        registeredApp = null
+        currentActivity = null
         archives?.clear()
         archives = null
         appContext = null
+        currentActivity = null
     }
 }

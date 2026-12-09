@@ -23,7 +23,9 @@ import {
 	errorMessage,
 	extractImage,
 	fetchTextAttachment,
+	openPdf,
 	openZip,
+	openZipPdf,
 	readText,
 	saveAttachment,
 	saveEntry,
@@ -148,7 +150,7 @@ function formatBytes(bytes: number) {
 	return `${(bytes / 1024 / 1024).toFixed(2)} MB`
 }
 
-async function freshUrl(url: string) {
+export async function freshUrl(url: string) {
 	const [utils] = lookupModuleWithImportedPath<any>(URL_UTILS_PATH)
 	if (typeof utils?.maybeRefreshAttachmentUrl !== 'function') return url
 	try {
@@ -692,7 +694,15 @@ function ZipScreen({
 							listing={state.value}
 							path={path}
 							onNavigate={setPath}
-							onOpen={setEntry}
+							onOpen={next => {
+								if (next.kind !== 'pdf') {
+									setEntry(next)
+									return
+								}
+								void openZipPdf(state.value.key, next.path).catch(error =>
+									toast(errorMessage(error, 'Could not open the PDF.'), false),
+								)
+							}}
 						/>
 					)}
 				</>
@@ -804,6 +814,14 @@ export function openTextPreview(url: string, fileName: string, size?: number) {
 
 export function closePreview() {
 	modalActions()?.popModal(MODAL_KEY)
+}
+
+export function openPdfPreview(url: string, fileName: string) {
+	void freshUrl(url)
+		.then(fresh => openPdf(fresh, fileName))
+		.catch(error =>
+			toast(errorMessage(error, 'Could not open the PDF.'), false),
+		)
 }
 
 export function openZipPreview(url: string, fileName: string) {
