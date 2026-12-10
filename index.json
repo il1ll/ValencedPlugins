@@ -569,6 +569,30 @@
         }
       }
     },
+    "com.coder.roleutils": {
+      "name": "Role Utils",
+      "description": "Tap members in role lists to open their profile, and long-press a role on a profile to see everyone who has it.",
+      "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
+      "icon": "ShieldUserIcon",
+      "channels": {
+        "latest": "1.1.1"
+      },
+      "versions": {
+        "1.1.1": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.roleutils@1.1.1.zip",
+          "sha256": "6bd72216d4e118a540ff4fb144daf586d6a5368146bcc882810b29d75cc8e25a",
+          "size": 3269,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "com.coder.silent-edit": {
       "name": "Silent Edit",
       "description": "Edit messages without showing (edited) on the message.",
