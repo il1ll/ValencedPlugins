@@ -4,6 +4,7 @@ export interface Settings {
 	soundboard: boolean
 	appIcons: boolean
 	themes: boolean
+	boostLocked: boolean
 	volume: number
 	hearSelf: boolean
 }
@@ -12,6 +13,7 @@ export const defaults: Settings = {
 	soundboard: true,
 	appIcons: true,
 	themes: true,
+	boostLocked: true,
 	volume: 100,
 	hearSelf: true,
 }

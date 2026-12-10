@@ -3,8 +3,12 @@
 package com.coder.nitrospoofer
 
 import android.app.Application
+import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -294,6 +298,58 @@ private fun mixInto(args: Array<Any?>, read: Int, record: AudioRecord) {
     }
 }
 
+private object LocalPlayer {
+    private val tracks = ArrayList<AudioTrack>()
+    private val handler = Handler(Looper.getMainLooper())
+
+    fun play(samples: FloatArray, gain: Float) {
+        if (samples.isEmpty()) return
+        val pcm = ShortArray(samples.size) { (clamp(samples[it] * gain) * 32767f).toInt().toShort() }
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(RATE)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(pcm.size * 2)
+            .build()
+        try {
+            track.write(pcm, 0, pcm.size)
+            track.play()
+        } catch (error: Throwable) {
+            track.release()
+            throw error
+        }
+        synchronized(tracks) {
+            while (tracks.size >= MAX_VOICES) release(tracks.removeAt(0))
+            tracks.add(track)
+        }
+        handler.postDelayed({
+            synchronized(tracks) { tracks.remove(track) }
+            release(track)
+        }, samples.size * 1000L / RATE + 300)
+    }
+
+    private fun release(track: AudioTrack) {
+        runCatching { track.stop() }
+        runCatching { track.release() }
+    }
+
+    fun clear() {
+        val all = synchronized(tracks) { tracks.toList().also { tracks.clear() } }
+        for (track in all) release(track)
+    }
+}
+
 private fun currentApplication(): Application? = runCatching {
     Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as? Application
 }.getOrNull()
@@ -327,13 +383,16 @@ val nitroSpoofer = plugin {
         registerNativeAsyncMethod("com.coder.nitrospoofer.play") { args ->
             val id = args.getOrNull(0) as? String ?: throw SoundError("Invalid sound.")
             val volume = ((args.getOrNull(1) as? Number)?.toFloat() ?: 1f).coerceIn(0f, 4f)
+            val local = args.getOrNull(2) == true
             val samples = Sounds.load(id)
             Mixer.add(samples, volume)
+            if (local) runCatching { LocalPlayer.play(samples, volume) }
             samples.size * 1000 / RATE
         }
 
         registerNativeAsyncMethod("com.coder.nitrospoofer.stop") {
             Mixer.clear()
+            LocalPlayer.clear()
             null
         }
 
@@ -345,6 +404,7 @@ val nitroSpoofer = plugin {
 
     stop {
         silenceMic = false
+        LocalPlayer.clear()
         for (unhook in unhooks) runCatching { unhook.unhook() }
         unhooks.clear()
         Mixer.clear()

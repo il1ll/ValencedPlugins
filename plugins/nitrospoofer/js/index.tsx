@@ -5,6 +5,7 @@ import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { instead } from '@valenced/patcher'
 import { patchAppIcons, real } from './appicons'
+import { isBoostLocked, patchBoostLocked } from './boost'
 import SettingsPage from './settings'
 import { patchPremium, withoutSpoof } from './spoof'
 import { bindStorage, defaults, settings } from './shared'
@@ -23,10 +24,6 @@ type CanUse = (user: unknown, sound: Sound, channel: unknown) => boolean
 interface SoundboardActions {
 	canUseSoundboardSound: CanUse
 	playSound: (sound: Sound, channelId: string, ...rest: unknown[]) => unknown
-}
-
-interface SoundboardLocal {
-	playSoundLocally: (sound: Sound, channelId?: string) => unknown
 }
 
 interface SectionLock {
@@ -61,7 +58,6 @@ function selfMuted() {
 	}
 }
 
-let local: SoundboardLocal | undefined
 let muteActions: { setSelfMute?: (context: string, mute: boolean) => unknown } | undefined
 let unmutedByUs = false
 let remuteAt = 0
@@ -110,12 +106,7 @@ async function inject(sound: Sound, channelId: string) {
 	try {
 		if (muted) await call('com.coder.nitrospoofer.silence', [true])
 		const gain = (typeof sound.volume === 'number' ? sound.volume : 1) * (s.volume / 100)
-		const duration = Number(await call('com.coder.nitrospoofer.play', [id, gain])) || 0
-		if (s.hearSelf) {
-			try {
-				local?.playSoundLocally(sound, channelId)
-			} catch {}
-		}
+		const duration = Number(await call('com.coder.nitrospoofer.play', [id, gain, s.hearSelf])) || 0
 		if (muted) {
 			if (!unmutedByUs) {
 				unmutedByUs = true
@@ -139,19 +130,13 @@ export default plugin<{ jsonStorage: Settings }>({
 		cleanup(() => {
 			resetMuted()
 			bindStorage(undefined)
-			local = undefined
 			muteActions = undefined
 			void call('com.coder.nitrospoofer.stop', []).catch(() => {})
 		})
 
 		patchPremium(cleanup)
+		patchBoostLocked(cleanup)
 		patchAppIcons(cleanup)
-
-		cleanup(
-			getModules(real(withProps<any>('playSoundLocally', 'maybeFetchSoundboardSounds')), mod => {
-				local = mod as SoundboardLocal
-			}),
-		)
 
 		cleanup(
 			getModules(real(withProps<any>('setSelfMute', 'toggleSelfMute')), mod => {
@@ -188,15 +173,19 @@ export default plugin<{ jsonStorage: Settings }>({
 					cleanup(
 						instead(actions, 'canUseSoundboardSound', (args, fn) => {
 							if (Reflect.apply(fn, undefined, args)) return true
-							if (!settings().soundboard) return false
+							const s = settings()
+							if (!s.soundboard) return false
 							const sound = args[1] as Sound | undefined
-							return Boolean(sound?.soundId) && sound?.available !== false
+							if (!sound?.soundId) return false
+							return sound.available !== false || s.boostLocked
 						}),
 					)
 					cleanup(
 						instead(actions, 'playSound', (args, fn) => {
 							const [sound, channelId] = args as [Sound, string]
-							if (!settings().soundboard || !sound || !channelId || allowed(sound, channelId))
+							if (!settings().soundboard || !sound || !channelId)
+								return Reflect.apply(fn, undefined, args)
+							if (!isBoostLocked(sound.soundId) && allowed(sound, channelId))
 								return Reflect.apply(fn, undefined, args)
 							void inject(sound, channelId)
 							return undefined

@@ -73,6 +73,13 @@ export default function SettingsPage() {
 							/>
 						</View>
 						<TableSwitchRow
+							label="Boost-Locked Sounds"
+							subLabel="Play sounds a server lost its boosts for, even if you have Nitro"
+							icon={<TableRowAssetIcon name="BoostTier3Icon" />}
+							value={s.boostLocked}
+							onValueChange={(boostLocked: boolean) => save({ boostLocked })}
+						/>
+						<TableSwitchRow
 							label="Hear It Yourself"
 							subLabel="Also play the sound on this phone"
 							icon={<TableRowAssetIcon name="HeadphonesIcon" />}
