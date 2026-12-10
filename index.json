@@ -538,13 +538,26 @@
       "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
       "icon": "NitroWheelIcon",
       "channels": {
-        "latest": "1.0.5"
+        "latest": "1.5.0"
       },
       "versions": {
         "1.0.5": {
           "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.nitrospoofer@1.0.5.zip",
           "sha256": "5eb0c1232988fdca6f7e6167604e24e219dde1bb2f237826cf2e7321140aebd0",
           "size": 26151,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        },
+        "1.5.0": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.nitrospoofer@1.5.0.zip",
+          "sha256": "fa67ea960e4dd87ce5fc33aa08826c88439175a764774b1bb402655c01bd8236",
+          "size": 28328,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
