@@ -7,6 +7,7 @@ export interface Settings {
 	boostLocked: boolean
 	volume: number
 	hearSelf: boolean
+	savedGradient: number | null
 }
 
 export const defaults: Settings = {
@@ -16,6 +17,7 @@ export const defaults: Settings = {
 	boostLocked: true,
 	volume: 100,
 	hearSelf: true,
+	savedGradient: null,
 }
 
 let storage: JsonStorage<Settings> | undefined

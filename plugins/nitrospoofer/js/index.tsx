@@ -8,6 +8,7 @@ import { patchAppIcons, real } from './appicons'
 import { isBoostLocked, patchBoostLocked } from './boost'
 import SettingsPage from './settings'
 import { patchPremium, withoutSpoof } from './spoof'
+import { patchThemes } from './themes'
 import { bindStorage, defaults, settings } from './shared'
 import type { Settings } from './shared'
 
@@ -137,6 +138,7 @@ export default plugin<{ jsonStorage: Settings }>({
 		patchPremium(cleanup)
 		patchBoostLocked(cleanup)
 		patchAppIcons(cleanup)
+		patchThemes(cleanup)
 
 		cleanup(
 			getModules(real(withProps<any>('setSelfMute', 'toggleSelfMute')), mod => {
