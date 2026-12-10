@@ -1,0 +1,20 @@
+{
+	"format": 1,
+	"id": "com.coder.roleutils",
+	"name": "Role Utils",
+	"description": "Tap members in role lists to open their profile, and long-press a role on a profile to see everyone who has it.",
+	"icon": "ShieldUserIcon",
+	"author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
+	"version": "1.1.1",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
