@@ -1,0 +1,24 @@
+{
+	"format": 1,
+	"id": "com.coder.profilesets",
+	"name": "Profile Sets",
+	"description": "Save your whole profile as a set and load it back into Edit Profile, on your main profile or any server profile.",
+	"icon": "UserIcon",
+	"author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
+	"version": "1.3.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": {
+			"version": "*"
+		}
+	},
+	"dist": {
+		"script": "index.js",
+		"android": {
+			"path": "plugin.jar",
+			"class": "com.coder.profilesets.ProfileSets"
+		}
+	}
+}
