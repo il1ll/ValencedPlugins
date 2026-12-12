@@ -1,15 +1,15 @@
 import { ToastActionCreators } from '@valenced/discord/actions'
 import { Stores } from '@valenced/discord/flux'
-import { callNativeMethod } from '@valenced/modules/native'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
+import { callNativeMethod } from '@valenced/modules/native'
 import { instead } from '@valenced/patcher'
-import { patchAppIcons, real } from './appicons'
+import { patchAppIcons } from './appicons'
 import { isBoostLocked, patchBoostLocked } from './boost'
 import SettingsPage from './settings'
+import { bindStorage, defaults, real, settings } from './shared'
 import { patchPremium, withoutSpoof } from './spoof'
 import { patchThemes } from './themes'
-import { bindStorage, defaults, settings } from './shared'
 import type { Settings } from './shared'
 
 interface Sound {
@@ -48,7 +48,10 @@ function toast(text: string, critical = false) {
 function errorText(error: unknown) {
 	const raw = error instanceof Error ? error.message : String(error ?? '')
 	const first = raw.split('\n')[0] ?? ''
-	return first.replace(/^.*SoundError:\s*/, '').trim() || 'Could not play this sound.'
+	return (
+		first.replace(/^.*SoundError:\s*/, '').trim() ||
+		'Could not play this sound.'
+	)
 }
 
 function selfMuted() {
@@ -59,7 +62,9 @@ function selfMuted() {
 	}
 }
 
-let muteActions: { setSelfMute?: (context: string, mute: boolean) => unknown } | undefined
+let muteActions:
+	| { setSelfMute?: (context: string, mute: boolean) => unknown }
+	| undefined
 let unmutedByUs = false
 let remuteAt = 0
 let remuteTimer: ReturnType<typeof setTimeout> | undefined
@@ -83,7 +88,8 @@ function finishMuted() {
 	remuteAt = 0
 	if (!selfMuted()) setMute(true)
 	setTimeout(() => {
-		if (!unmutedByUs) void call('com.coder.nitrospoofer.silence', [false]).catch(() => {})
+		if (!unmutedByUs)
+			void call('com.coder.nitrospoofer.silence', [false]).catch(() => {})
 	}, 300)
 }
 
@@ -106,8 +112,12 @@ async function inject(sound: Sound, channelId: string) {
 	const muted = unmutedByUs || selfMuted()
 	try {
 		if (muted) await call('com.coder.nitrospoofer.silence', [true])
-		const gain = (typeof sound.volume === 'number' ? sound.volume : 1) * (s.volume / 100)
-		const duration = Number(await call('com.coder.nitrospoofer.play', [id, gain, s.hearSelf])) || 0
+		const gain =
+			(typeof sound.volume === 'number' ? sound.volume : 1) * (s.volume / 100)
+		const duration =
+			Number(
+				await call('com.coder.nitrospoofer.play', [id, gain, s.hearSelf]),
+			) || 0
 		if (muted) {
 			if (!unmutedByUs) {
 				unmutedByUs = true
@@ -116,7 +126,8 @@ async function inject(sound: Sound, channelId: string) {
 			scheduleRemute(duration)
 		}
 	} catch (error) {
-		if (muted && !unmutedByUs) void call('com.coder.nitrospoofer.silence', [false]).catch(() => {})
+		if (muted && !unmutedByUs)
+			void call('com.coder.nitrospoofer.silence', [false]).catch(() => {})
 		toast(errorText(error), true)
 	}
 }
@@ -147,18 +158,28 @@ export default plugin<{ jsonStorage: Settings }>({
 		)
 
 		cleanup(
-			getModules(real(withProps<SectionLock>('isSoundboardSectionNitroLocked')), mod => {
-				cleanup(
-					instead(mod as SectionLock, 'isSoundboardSectionNitroLocked', (args, fn) =>
-						settings().soundboard ? false : Reflect.apply(fn, undefined, args),
-					),
-				)
-			}),
+			getModules(
+				real(withProps<SectionLock>('isSoundboardSectionNitroLocked')),
+				mod => {
+					cleanup(
+						instead(
+							mod as SectionLock,
+							'isSoundboardSectionNitroLocked',
+							(args, fn) =>
+								settings().soundboard
+									? false
+									: Reflect.apply(fn, undefined, args),
+						),
+					)
+				},
+			),
 		)
 
 		cleanup(
 			getModules(
-				real(withProps<SoundboardActions>('canUseSoundboardSound', 'playSound')),
+				real(
+					withProps<SoundboardActions>('canUseSoundboardSound', 'playSound'),
+				),
 				mod => {
 					const actions = mod as SoundboardActions
 					const original = actions.canUseSoundboardSound

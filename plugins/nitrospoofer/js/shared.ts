@@ -1,3 +1,4 @@
+import { allOf, withoutProps } from '@valenced/modules/finders/filters'
 import type { JsonStorage } from '@valenced/json-storage'
 
 export interface Settings {
@@ -7,7 +8,6 @@ export interface Settings {
 	boostLocked: boolean
 	volume: number
 	hearSelf: boolean
-	savedGradient: number | null
 }
 
 export const defaults: Settings = {
@@ -17,7 +17,6 @@ export const defaults: Settings = {
 	boostLocked: true,
 	volume: 100,
 	hearSelf: true,
-	savedGradient: null,
 }
 
 let storage: JsonStorage<Settings> | undefined
@@ -33,3 +32,8 @@ export const useSettings = (): Settings => ({ ...defaults, ...storage?.use() })
 export const save = (patch: Partial<Settings>) => {
 	void storage?.set(patch)
 }
+
+const PROBE = '__nitroSpooferProbe__'
+
+export const real = (filter: any) =>
+	allOf(filter, withoutProps<any>(PROBE)) as any

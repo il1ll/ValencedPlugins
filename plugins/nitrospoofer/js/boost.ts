@@ -47,7 +47,9 @@ function unlockArray(list: any[]) {
 function unlockMap(map: Map<unknown, unknown>) {
 	let changed = false
 	for (const value of map.values())
-		if (Array.isArray(value) ? value.some(isLockedSound) : isLockedSound(value)) {
+		if (
+			Array.isArray(value) ? value.some(isLockedSound) : isLockedSound(value)
+		) {
 			changed = true
 			break
 		}
@@ -58,7 +60,11 @@ function unlockMap(map: Map<unknown, unknown>) {
 		for (const [key, value] of map)
 			copy.set(
 				key,
-				Array.isArray(value) ? unlockArray(value) : isLockedSound(value) ? unlockSound(value) : value,
+				Array.isArray(value)
+					? unlockArray(value)
+					: isLockedSound(value)
+						? unlockSound(value)
+						: value,
 			)
 		cache.set(map, copy)
 	}
@@ -91,7 +97,11 @@ export function patchBoostLocked(cleanup: Cleanup) {
 				return enabled() ? unlock(result) : result
 			}
 			try {
-				Object.defineProperty(store, key, { configurable: true, writable: true, value: wrapped })
+				Object.defineProperty(store, key, {
+					configurable: true,
+					writable: true,
+					value: wrapped,
+				})
 				restore.push(() => {
 					try {
 						delete store[key]

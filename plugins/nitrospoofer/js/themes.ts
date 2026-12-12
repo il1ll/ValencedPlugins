@@ -1,85 +1,88 @@
-import { Dispatcher } from '@valenced/discord/common/flux'
 import { onFluxEventDispatched, Stores } from '@valenced/discord/flux'
-import { save, settings } from './shared'
+import { getModules } from '@valenced/modules/finders'
+import { withProps } from '@valenced/modules/finders/filters'
+import { instead } from '@valenced/patcher'
+import { real, settings } from './shared'
 
 type Cleanup = (fn: () => unknown) => void
 
-const S = Stores as any
-
-function presetOf(appearance: any): number | null {
-	const value = appearance?.clientThemeSettings?.backgroundGradientPresetId?.value
-	return typeof value === 'number' ? value : null
-}
-
-function withPreset(appearance: any, preset: number) {
-	return {
-		...appearance,
-		clientThemeSettings: {
-			...(appearance?.clientThemeSettings ?? {}),
-			backgroundGradientPresetId: { value: preset },
-		},
-	}
-}
-
-function currentBackground(): number | null {
-	const value = S.ClientThemesBackgroundStore?.getState?.()?.gradientPresetId
-	return typeof value === 'number' ? value : null
-}
-
-function dispatch(payload: Record<string, unknown>) {
-	try {
-		void (Dispatcher as any).dispatch(payload)
-	} catch {}
-}
-
-function syncBackground(preset: number) {
-	setTimeout(() => {
-		if (currentBackground() !== preset)
-			dispatch({ type: 'UPDATE_BACKGROUND_GRADIENT_PRESET', presetId: preset })
-	}, 0)
-}
-
-function restore() {
-	const s = settings()
-	const preset = s.savedGradient
-	if (!s.themes || preset === null) return
-	const appearance = S.UserSettingsProtoStore?.settings?.appearance
-	if (!appearance) return
-	if (presetOf(appearance) !== preset)
-		dispatch({
-			type: 'USER_SETTINGS_PROTO_UPDATE',
-			settings: { type: 1, proto: { appearance: withPreset(appearance, preset) } },
-			partial: true,
-			local: false,
-		})
-	syncBackground(preset)
-}
+const on = () => settings().themes
 
 export function patchThemes(cleanup: Cleanup) {
 	cleanup(
-		onFluxEventDispatched('USER_SETTINGS_PROTO_UPDATE', (payload: any) => {
-			const appearance = payload?.settings?.proto?.appearance
-			if (!appearance) return payload
-			if (payload.local) {
-				const preset = presetOf(appearance)
-				if (preset !== settings().savedGradient) save({ savedGradient: preset })
-				return payload
-			}
-			const s = settings()
-			const preset = s.savedGradient
-			if (!s.themes || preset === null || presetOf(appearance) === preset) return payload
-			payload.settings.proto.appearance = withPreset(appearance, preset)
-			syncBackground(preset)
-			return payload
+		getModules(real(withProps<any>('isNitroGatedMobileTheme')), (mod: any) => {
+			if (typeof mod?.isNitroGatedMobileTheme !== 'function') return
+			try {
+				cleanup(
+					instead(mod, 'isNitroGatedMobileTheme', (args, fn) => {
+						const theme = args[0]
+						if (
+							on() &&
+							theme !== null &&
+							typeof theme === 'object' &&
+							'type' in theme
+						)
+							return false
+						return Reflect.apply(fn, mod, args)
+					}),
+				)
+			} catch {}
 		}),
 	)
+
+	let themeSettings: { getSetting?: () => any } | undefined
+	cleanup(
+		getModules(real(withProps<any>('ClientThemeSettings')), (mod: any) => {
+			if (typeof mod?.ClientThemeSettings?.getSetting === 'function')
+				themeSettings = mod.ClientThemeSettings
+		}),
+	)
+
+	const picked = () => {
+		try {
+			const id = themeSettings?.getSetting?.()?.backgroundGradientPresetId
+			return typeof id === 'number' ? id : undefined
+		} catch {
+			return undefined
+		}
+	}
+
+	const store = (Stores as any).ThemeStore
+	if (typeof store?.getSyncedClientTheme === 'function') {
+		let cached:
+			| { id: number; value: { backgroundGradientPresetId: number } }
+			| undefined
+		try {
+			cleanup(
+				instead(store, 'getSyncedClientTheme', (args, fn) => {
+					const value = Reflect.apply(fn, store, args)
+					if (!on() || value != null || typeof args[0] !== 'string')
+						return value
+					const id = picked()
+					if (id === undefined) return value
+					if (!cached || cached.id !== id)
+						cached = { id, value: { backgroundGradientPresetId: id } }
+					return cached.value
+				}),
+			)
+		} catch {}
+	}
 
 	cleanup(
-		onFluxEventDispatched('POST_CONNECTION_OPEN', (payload: any) => {
-			setTimeout(restore, 500)
-			return payload
-		}),
+		onFluxEventDispatched(
+			'SELECTIVELY_SYNCED_USER_SETTINGS_UPDATE',
+			(payload: any) => {
+				if (!on()) return payload
+				const appearance = payload?.changes?.appearance
+				if (!appearance || appearance.shouldSync === false) return payload
+				if (
+					typeof appearance.settings?.clientThemeSettings
+						?.backgroundGradientPresetId !== 'number'
+				)
+					return payload
+				appearance.shouldSync = false
+				return payload
+			},
+		),
 	)
-
-	setTimeout(restore, 0)
 }

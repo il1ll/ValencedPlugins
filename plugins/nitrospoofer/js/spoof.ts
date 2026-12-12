@@ -1,18 +1,11 @@
-import { Stores } from '@valenced/discord/flux'
 import { getModules } from '@valenced/modules/finders'
-import { allOf, withProps, withoutProps } from '@valenced/modules/finders/filters'
+import { withProps } from '@valenced/modules/finders/filters'
+import { getInitializedModuleExports } from '@valenced/modules/metro'
 import { instead } from '@valenced/patcher'
-import { settings } from './shared'
+import { real, settings } from './shared'
 
 type Cleanup = (fn: () => unknown) => void
-
-const NITRO = 2
-
-const FEATURES = {
-	appIcons: /AppIcon/,
-	themes: /ClientTheme|canUseClientThemes/,
-	soundboard: /Soundboard/,
-} as const
+type AnyFn = (...args: any[]) => any
 
 let bypass = 0
 
@@ -25,89 +18,107 @@ export function withoutSpoof<T>(run: () => T): T {
 	}
 }
 
-function wanted() {
-	if (bypass > 0) return false
+function perkAllowed(mod: any, perk: unknown) {
+	if (bypass > 0 || perk == null) return false
+	const name =
+		typeof perk === 'object' ? (perk as { name?: unknown }).name : undefined
 	const s = settings()
-	const active: RegExp[] = []
-	if (s.appIcons) active.push(FEATURES.appIcons)
-	if (s.themes) active.push(FEATURES.themes)
-	if (s.soundboard) active.push(FEATURES.soundboard)
-	if (!active.length) return false
-	const stack = new Error().stack ?? ''
-	return active.some(pattern => pattern.test(stack))
-}
-
-function perkAllowed(perk: unknown) {
-	if (bypass > 0) return false
-	const name = (perk as { name?: unknown } | null)?.name
-	const s = settings()
-	if (name === 'appIcons') return s.appIcons
-	if (name === 'clientThemes') return s.themes
-	if (name === 'soundboardEverywhere') return s.soundboard
+	if (perk === mod.APP_ICONS || name === 'appIcons') return s.appIcons
+	if (perk === mod.CLIENT_THEMES || name === 'clientThemes') return s.themes
+	if (perk === mod.SOUNDBOARD_EVERYWHERE || name === 'soundboardEverywhere')
+		return s.soundboard
 	return false
 }
 
 function patchPerks(cleanup: Cleanup) {
 	cleanup(
 		getModules(
-			allOf(
-				withProps<any>('canUserUse', 'APP_ICONS', 'CLIENT_THEMES'),
-				withoutProps<any>('__nitroSpooferProbe__'),
-			) as any,
+			real(withProps<any>('canUserUse', 'APP_ICONS', 'CLIENT_THEMES')),
 			(mod: any) => {
 				if (typeof mod?.canUserUse !== 'function') return
-				cleanup(
-					instead(mod, 'canUserUse', (args, fn) =>
-						perkAllowed(args[0]) ? true : Reflect.apply(fn, undefined, args),
-					),
-				)
+				try {
+					cleanup(
+						instead(mod, 'canUserUse', (args, fn) =>
+							perkAllowed(mod, args[0]) ? true : Reflect.apply(fn, mod, args),
+						),
+					)
+				} catch {}
 			},
 		),
 	)
 }
 
+const CHECKS: Array<[string, () => boolean]> = [
+	['canUsePremiumAppIcons', () => settings().appIcons],
+	['canUseClientThemes', () => settings().themes],
+]
+
+function override(target: any, key: string, patched: AnyFn, cleanup: Cleanup) {
+	const descriptor = Object.getOwnPropertyDescriptor(target, key)
+	try {
+		if (!descriptor || descriptor.writable) {
+			target[key] = patched
+			if (target[key] !== patched) return false
+			cleanup(() => {
+				if (target[key] === patched) {
+					if (descriptor) Object.defineProperty(target, key, descriptor)
+					else delete target[key]
+				}
+			})
+			return true
+		}
+		if (descriptor.configurable) {
+			Object.defineProperty(target, key, {
+				configurable: true,
+				enumerable: descriptor.enumerable,
+				writable: true,
+				value: patched,
+			})
+			cleanup(() => Object.defineProperty(target, key, descriptor))
+			return true
+		}
+	} catch {}
+	return false
+}
+
+function patchPremiumChecks(found: any, id: number, cleanup: Cleanup) {
+	const namespace = getInitializedModuleExports(id) as
+		| { default?: any }
+		| undefined
+	const target = namespace?.default?.canUsePremiumAppIcons
+		? namespace.default
+		: found
+	if (!target || typeof target !== 'object') return
+	const fallback: Record<string, AnyFn> = {}
+	for (const [key, on] of CHECKS) {
+		const original = target[key]
+		if (typeof original !== 'function') continue
+		const patched = function (this: unknown, ...args: unknown[]) {
+			return bypass === 0 && on() ? true : Reflect.apply(original, this, args)
+		}
+		if (!override(target, key, patched, cleanup)) fallback[key] = patched
+	}
+	if (
+		!namespace ||
+		!Object.keys(fallback).length ||
+		namespace.default !== target
+	)
+		return
+	const copy = { ...target, ...fallback }
+	try {
+		namespace.default = copy
+		cleanup(() => {
+			if (namespace.default === copy) namespace.default = target
+		})
+	} catch {}
+}
+
 export function patchPremium(cleanup: Cleanup) {
 	patchPerks(cleanup)
-	const store = (Stores as any).UserStore
-	if (!store?.getCurrentUser) return
-	const patched = new WeakMap<object, () => void>()
-
-	const apply = () => {
-		const user = store.getCurrentUser?.()
-		if (!user || typeof user !== 'object' || patched.has(user)) return
-		const own = Object.getOwnPropertyDescriptor(user, 'premiumType')
-		if (own && !own.configurable) return
-		let value = own ? (own.get ? own.get.call(user) : own.value) : (user as any).premiumType
-		try {
-			Object.defineProperty(user, 'premiumType', {
-				configurable: true,
-				enumerable: own?.enumerable ?? true,
-				get() {
-					if ((value ?? 0) >= NITRO) return value
-					return wanted() ? NITRO : value
-				},
-				set(next) {
-					value = next
-				},
-			})
-		} catch {
-			return
-		}
-		patched.set(user, () => {
-			try {
-				if (own?.get || own?.set) Object.defineProperty(user, 'premiumType', own)
-				else if (own) Object.defineProperty(user, 'premiumType', { configurable: true, enumerable: own.enumerable, writable: true, value })
-				else delete (user as any).premiumType
-			} catch {}
-		})
-	}
-
-	apply()
-	const listener = () => apply()
-	store.addChangeListener?.(listener)
-	cleanup(() => {
-		store.removeChangeListener?.(listener)
-		const user = store.getCurrentUser?.()
-		if (user) patched.get(user)?.()
-	})
+	cleanup(
+		getModules(
+			real(withProps<any>('canUsePremiumAppIcons', 'canUseClientThemes')),
+			(found: unknown, id: number) => patchPremiumChecks(found, id, cleanup),
+		),
+	)
 }

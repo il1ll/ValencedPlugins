@@ -17,7 +17,10 @@ export default function SettingsPage() {
 		<Page>
 			<ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
 				<View style={{ gap: 24, paddingTop: 16 }}>
-					<TableRowGroup title="Features" description="Discord only sees Nitro for these. Emoji and everything else stay as they are.">
+					<TableRowGroup
+						title="Features"
+						description="Unlocks only these features. Nothing else changes."
+					>
 						<TableSwitchRow
 							label="Soundboard"
 							subLabel="Use sounds from every server"
@@ -45,7 +48,9 @@ export default function SettingsPage() {
 						title="Locked Sounds"
 						description="Sounds that need Nitro go through your microphone so everyone hears them. If you are muted, only the sound is sent, never your voice, and you are muted again when it ends."
 					>
-						<View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 6 }}>
+						<View
+							style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 6 }}
+						>
 							<View
 								style={{
 									flexDirection: 'row',
