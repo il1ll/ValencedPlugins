@@ -981,14 +981,14 @@
     },
     "com.coder.usernotify": {
       "name": "UserNotify",
-      "description": "Get notified when a user is typing, messages, or changes status. Tap the notification to open the chat or the user's profile. Requires a mutual server.",
-      "author": "coder.gg <1099039269391171765> (https://github.com/il1ll \"GitHub\")",
+      "description": "Track your selected friends and more... (Requires Toast API plugin)",
+      "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
       "contributors": [
         "cywrx <858031702927736874>"
       ],
       "icon": "UserCircleIcon",
       "channels": {
-        "latest": "5.3.0"
+        "latest": "6.5.5"
       },
       "versions": {
         "5.3.0": {
@@ -1001,6 +1001,22 @@
             },
             "discord": {
               "version": "*"
+            }
+          }
+        },
+        "6.5.5": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.usernotify@6.5.5.zip",
+          "sha256": "477b937a64bd357a0c08407c6079926d65f3dfd0ac6105637562223a78ffebc1",
+          "size": 11035,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            },
+            "dev.zaveqo.toast-api": {
+              "version": ">=1 <2"
             }
           }
         }
