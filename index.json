@@ -630,6 +630,30 @@
         }
       }
     },
+    "com.coder.quickcorrect": {
+      "name": "Quick Correct",
+      "description": "Send a word with * next to it (like helo* or *hello) to fix the closest word in your last message instead of sending.",
+      "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
+      "icon": "PencilIcon",
+      "channels": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.quickcorrect@1.0.0.zip",
+          "sha256": "ff7542089d8b85b4fd8e55107a57a67e15eadf9b3bb743b551d7f401f485abcd",
+          "size": 3326,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "com.coder.roleutils": {
       "name": "Role Utils",
       "description": "Tap members in role lists to open their profile, and long-press a role on a profile to see everyone who has it.",
