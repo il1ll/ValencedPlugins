@@ -582,6 +582,30 @@
         }
       }
     },
+    "com.coder.profilesets": {
+      "name": "Profile Sets",
+      "description": "Save your whole profile as a set and load it back into Edit Profile, on your main profile or any server profile.",
+      "author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
+      "icon": "UserIcon",
+      "channels": {
+        "latest": "1.3.0"
+      },
+      "versions": {
+        "1.3.0": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.profilesets@1.3.0.zip",
+          "sha256": "2c2cc673ba00a90e78ab5195c04b282fa8af8382f54e3cb13c2c24134d305106",
+          "size": 23923,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      }
+    },
     "com.coder.roleutils": {
       "name": "Role Utils",
       "description": "Tap members in role lists to open their profile, and long-press a role on a profile to see everyone who has it.",
