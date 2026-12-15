@@ -1001,7 +1001,7 @@
       ],
       "icon": "UserCircleIcon",
       "channels": {
-        "latest": "6.5.5"
+        "latest": "6.6.2"
       },
       "versions": {
         "5.3.0": {
@@ -1021,6 +1021,22 @@
           "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.usernotify@6.5.5.zip",
           "sha256": "477b937a64bd357a0c08407c6079926d65f3dfd0ac6105637562223a78ffebc1",
           "size": 11035,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            },
+            "dev.zaveqo.toast-api": {
+              "version": ">=1 <2"
+            }
+          }
+        },
+        "6.6.2": {
+          "url": "https://il1ll.github.io/ValencedPlugins/pool/com.coder.usernotify@6.6.2.zip",
+          "sha256": "31833f6b0caa3d59543d32689a8e71c0652010d60afe70c225c39d3354793e1c",
+          "size": 12174,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
