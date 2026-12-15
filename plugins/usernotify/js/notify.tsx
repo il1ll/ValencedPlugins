@@ -9,6 +9,7 @@ import {
 	openMessage,
 	openProfile,
 } from './discord'
+import { swipeStyle } from './swipe'
 import { toasts } from './toasts'
 import type { ComponentType, ReactNode } from 'react'
 import type { ColorKey, DurationKey, ToastColors } from './config'
@@ -336,10 +337,13 @@ function inputFor(notice: Notice): ToastInput {
 			notice.variant ?? notice.status?.variant ?? EVENTS[notice.kind].variant,
 		duration: durationMs(notice.duration),
 		position: current.position,
-		closeOnPress: !current.keepOnPress,
-		containerStyle: current.accentStripe
-			? { borderLeftWidth: 4, borderLeftColor: accent }
-			: undefined,
+		closeOnPress: press ? !current.keepOnPress : false,
+		containerStyle: swipeStyle(
+			notice.key,
+			current.accentStripe
+				? { borderLeftWidth: 4, borderLeftColor: accent }
+				: undefined,
+		),
 		onPress: press
 			? () => {
 					try {
@@ -348,7 +352,7 @@ function inputFor(notice: Notice): ToastInput {
 						failed(error)
 					}
 				}
-			: undefined,
+			: () => {},
 		onDismiss: notice.onDismiss,
 		...withTaps(iconFields(notice, accent), tap),
 	}

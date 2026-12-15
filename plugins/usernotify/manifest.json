@@ -6,7 +6,7 @@
 	"icon": "UserCircleIcon",
 	"author": "coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
 	"contributors": ["cywrx <858031702927736874>"],
-	"version": "6.5.5",
+	"version": "6.6.2",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

@@ -3,6 +3,7 @@ import { bindSettings, defaults } from './config'
 import { watchNavigation } from './discord'
 import { primeStatuses, resetEvents, subscriptions } from './events'
 import { primePlaces, removalSubscriptions, watchRemovals } from './removals'
+import { installSwipe } from './swipe'
 import { setToasts } from './toasts'
 import { SettingsPage } from './ui/settings'
 import type { UserNotifySettings } from './config'
@@ -21,6 +22,7 @@ export default plugin<{ jsonStorage: UserNotifySettings }>({
 		}
 		bindSettings(() => jsonStorage.cache)
 		setToasts(api.toasts ?? api.unscoped?.toasts)
+		cleanup(installSwipe())
 
 		watchNavigation(cleanup)
 		try {
