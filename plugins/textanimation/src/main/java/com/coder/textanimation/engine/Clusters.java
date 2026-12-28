@@ -97,6 +97,27 @@ public final class Clusters {
         return true;
     }
 
+    public static boolean hasRtl(CharSequence text) {
+        for (int i = 0; i < text.length(); ) {
+            int cp = Character.codePointAt(text, i);
+            if (cp >= 0x0590) {
+                switch (Character.getDirectionality(cp)) {
+                    case Character.DIRECTIONALITY_RIGHT_TO_LEFT:
+                    case Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC:
+                    case Character.DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING:
+                    case Character.DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE:
+                    case Character.DIRECTIONALITY_RIGHT_TO_LEFT_ISOLATE:
+                    case Character.DIRECTIONALITY_ARABIC_NUMBER:
+                        return true;
+                    default:
+                        break;
+                }
+            }
+            i += Character.charCount(cp);
+        }
+        return false;
+    }
+
     public static boolean joins(CharSequence text, int start, int end) {
         for (int i = start; i < end; ) {
             int cp = Character.codePointAt(text, i);

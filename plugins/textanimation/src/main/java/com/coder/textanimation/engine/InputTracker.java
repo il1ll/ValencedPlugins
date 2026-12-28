@@ -226,6 +226,35 @@ public final class InputTracker implements TextWatcher {
     final Path joinedPath = new Path();
     final RectF joinedBox = new RectF();
 
+    static boolean rtlField(EditText view) {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            return view.getTextDirectionHeuristic().isRtl("", 0, 0);
+        }
+        return view.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+    }
+
+    float leftEdge(Layout layout, int start, int end, float width) {
+        joinedPath.reset();
+        layout.getSelectionPath(start, end, joinedPath);
+        joinedPath.computeBounds(joinedBox, true);
+        if (joinedBox.width() > 0f) return joinedBox.left;
+        float x = layout.getPrimaryHorizontal(start);
+        return layout.isRtlCharAt(start) ? x - width : x;
+    }
+
+    void keepDirection(Editable s) {
+        for (int i = 0; i < active.size(); i++) {
+            AnimatedSpan span = active.get(i);
+            if (span.hide != null || span.finished()) continue;
+            int start = s.getSpanStart(span);
+            int end = s.getSpanEnd(span);
+            if (start < 0 || end <= start) continue;
+            s.removeSpan(span);
+            span.hide = new HideSpan(span);
+            s.setSpan(span.hide, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE | QUIET);
+        }
+    }
+
     void drawJoined(EditText view, Canvas canvas) {
         Editable text = view.getText();
         Layout layout = view.getLayout();
@@ -251,12 +280,7 @@ public final class InputTracker implements TextWatcher {
                 try { styles[k].updateDrawState(paint); } catch (Throwable ignored) {}
             }
             float width = paint.getRunAdvance(text, start, end, contextStart, contextEnd, rtl, end);
-            joinedPath.reset();
-            layout.getSelectionPath(start, end, joinedPath);
-            joinedPath.computeBounds(joinedBox, true);
-            float x;
-            if (joinedBox.width() > 0f) x = joinedBox.left;
-            else x = rtl ? layout.getPrimaryHorizontal(start) - width : layout.getPrimaryHorizontal(start);
+            float x = leftEdge(layout, start, end, width);
             span.width = (int) Math.ceil(width);
             Motion.contextStart = contextStart;
             Motion.contextEnd = contextEnd;
@@ -453,6 +477,9 @@ public final class InputTracker implements TextWatcher {
                 }
             }
 
+            boolean mixed = rtlField(view) || Clusters.hasRtl(cur);
+            if (mixed) keepDirection(s);
+
             int from = p;
             int to = cl - sf;
             insertedStart = from;
@@ -481,7 +508,7 @@ public final class InputTracker implements TextWatcher {
                         AnimatedSpan span = new AnimatedSpan(main, view, cur.substring(i, next), config, now, i, delay);
                         span.at = i;
 
-                        if (Clusters.joins(cur, i, next)) span.hide = new HideSpan(span);
+                        if (mixed || Clusters.joins(cur, i, next)) span.hide = new HideSpan(span);
                         s.setSpan(span.marker(), i, next, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE | QUIET);
                         active.add(span);
                     }
@@ -576,10 +603,7 @@ public final class InputTracker implements TextWatcher {
             int next = clusters.next(i, to);
             if (!Clusters.blank(text, i, next)) {
                 float width = paint.measureText(text, i, next);
-                float x = left + layout.getPrimaryHorizontal(i);
-                if (layout.isRtlCharAt(i)) {
-                    x -= width;
-                }
+                float x = left + leftEdge(layout, i, next, width);
                 float baseline = top + layout.getLineBaseline(layout.getLineForOffset(i));
                 pending.add(new Ghost(i, text.substring(i, next), x, baseline, width, Clusters.emoji(content, i, next)));
             }
